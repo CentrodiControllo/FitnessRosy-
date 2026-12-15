@@ -1,0 +1,19 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid} {
+      function authorized() {
+        return request.auth != null && uid == '9RufQ5FxofYf2CWvrD6ZElKdFbf2'
+          && request.auth.uid in ['9RufQ5FxofYf2CWvrD6ZElKdFbf2','qJaf9icrnfSF2wbpJsXzB6zz1LR2'];
+      }
+      function valid() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['rev','id','body']) && d.rev is int &&
+          d.id is string && d.id.size() == 36 && d.body is string && d.body.size() < 700000;
+      }
+      allow get: if authorized();
+      allow create: if authorized() && valid() && request.resource.data.rev == 1;
+      allow update: if authorized() && valid() && request.resource.data.rev == resource.data.rev + 1;
+    }
+  }
+}
