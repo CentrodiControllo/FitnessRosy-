@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="it">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aggiorna Fitness Rosy</title>
+<style>
+body{background:radial-gradient(ellipse at top,#240450,#0a0118 70%);color:white;display:grid;place-items:center;min-height:100dvh;margin:0;font:17px/1.5 system-ui}
+main{width:min(82%,420px);padding:22px;border:1px solid #9947fa88;border-radius:26px;background:#0f0321cf}
+em{color:#c489fc}a{color:#d3a9fd}
+</style>
+<main><h1>Fitness <em>Rosy</em></h1>
+<p role="status">Aggiornamento in corso… I dati salvati restano sul dispositivo.</p>
+<a href="./" hidden>Apri Fitness Rosy</a></main>
+<script>
+const statusText=document.querySelector("p"),link=document.querySelector("a")
+async function update(){
+  if(!navigator.serviceWorker)return location.replace("./?online="+Date.now())
+  const reg=await navigator.serviceWorker.register("./sw.js",{updateViaCache:"none"})
+  if(!reg.installing)await reg.update()
+  const next=reg.installing||reg.waiting||reg.active
+  if(!next)throw Error()
+  await new Promise((resolve,reject)=>{
+    const timer=setTimeout(()=>reject(Error()),60000)
+    function check(){
+      if(next.state==="installed")next.postMessage("activate-rosy")
+      if(next.state==="activated"){clearTimeout(timer);resolve()}
+      if(next.state==="redundant"){clearTimeout(timer);reject(Error())}
+    }
+    next.addEventListener("statechange",check)
+    check()
+  })
+  location.replace("./")
+}
+update().catch(()=>{
+ statusText.textContent="Aggiornamento non completato. Verifica la connessione, chiudi le altre schede di Fitness Rosy e riprova."
+ link.href="./aggiorna.html?retry="+Date.now()
+ link.textContent="Riprova"
+ link.hidden=false
+})
+</script>
+</html>
