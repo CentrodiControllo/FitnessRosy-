@@ -1,3 +1,7 @@
+export const validDay = day => Number.isInteger(day) && day >= 1 && day <= 7;
+export const trainingDays = (rows = []) =>
+  [...new Set(rows.map(row => row.day).filter(validDay))].sort((a,b) => a-b);
+
 // Reconstruct rows by position, since PDF text order may be column-major.
 export function workoutTable(pages) {
   const tokens = pages.flatMap((page, index) =>
@@ -18,28 +22,43 @@ export function workoutTable(pages) {
     notes = heading(/^note/i);
   if (!(left < sets && sets < rest && rest < notes)) return null;
   const byLine = (a, b) => a.y - b.y || a.x - b.x;
-  const titles = tokens
-    .filter((t) => /^giorno\s+\d+\s*:?$/i.test(t.text))
-    .sort(byLine);
-  if (titles.map((t) => t.text.match(/\d+/)[0]).join() !== "1,2,3") return null;
+  const titles = [];
+  const headingPattern = /^(?:giorno|giornata|day|seduta|allenamento|scheda)\s*([0-9]+|[a-g])(?:\s*[:–—-].*)?$/i;
+  const ordered = [...tokens].sort(byLine);
+  for (const [i,t] of ordered.entries()) {
+    let label = t.text;
+    const next = ordered[i+1];
+    if (/^(?:giorno|giornata|day|seduta|allenamento|scheda)$/i.test(label) &&
+        next && Math.abs(next.y-t.y)<3) label += " " + next.text;
+    const match = label.match(headingPattern);
+    if (!match) continue;
+    const day = /^\d+$/.test(match[1]) ? Number(match[1]) : match[1].toUpperCase().charCodeAt(0)-64;
+    if (!validDay(day)) return null;
+    titles.push({y:t.y, day});
+  }
+  if (!titles.length) return null;
   const anchors = tokens
     .filter(
       (t) =>
         Math.abs(t.x - left) < 3 &&
         t.y > header.y &&
+        !titles.some(title => Math.abs(title.y-t.y) < 3) &&
         !/^esercizio$/i.test(t.text),
     )
     .sort(byLine);
   const rows = [];
+  const parsed = new Set();
   for (let i = 0; i < anchors.length; i++) {
     const item = anchors[i],
-      day = titles.filter((t) => t.y < item.y).length;
+      section = titles.findLastIndex(t => t.y < item.y),
+      day = titles[section]?.day;
+    parsed.add(day);
     const paired = anchors[i + 1]?.text === "SS";
     const second = paired ? anchors[i + 2] : null;
     if (
       !day ||
       item.text === "SS" ||
-      (paired && (!second || second.y > titles[day]?.y))
+      (paired && (!second || second.y > titles[section+1]?.y))
     )
       return null;
     if (paired) i += 2;
@@ -49,11 +68,11 @@ export function workoutTable(pages) {
     const stop = Math.min(
       boundary?.y ?? Infinity,
       (anchors[i + 1]?.y ?? Infinity) - 6,
-      titles[day]?.y ?? Infinity,
+      titles[section+1]?.y ?? Infinity,
       (second ?? item).y + 1000,
     );
     const cells = tokens
-      .filter((t) => t.y >= item.y - 6 && t.y < stop && t.y % 10000 > 105)
+      .filter((t) => t.y >= item.y - 6 && t.y < stop && !titles.some(title => Math.abs(title.y - t.y) < 3))
       .sort(byLine);
     const column = (lo, hi) =>
       cells
@@ -117,7 +136,7 @@ export function workoutTable(pages) {
       add(item, 1, scheme.slice(0, -1) + " minuti", seconds);
     else return null;
   }
-  return rows.length ? rows.join("\n") : null;
+  return rows.length && titles.every(t => parsed.has(t.day)) ? rows.join("\n") : null;
 }
 
 export function exerciseFields(reps, notes = "") {

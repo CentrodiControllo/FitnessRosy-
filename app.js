@@ -11,7 +11,7 @@ import {
   preparation,
 } from "./kitchen.js";
 import { dietText, parseDiet } from "./diet.js";
-import { workoutTable, exerciseFields } from "./workout-table.js";
+import { workoutTable, exerciseFields, trainingDays, validDay } from "./workout-table.js";
 import { get, set } from "./archive.js";
 import worker from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 if (import.meta.env.PROD && navigator.serviceWorker) {
@@ -119,7 +119,8 @@ function week(t) {
   return +a;
 }
 function days() {
-  return [1, 2, 3]
+  if (!active(0)) return btn("Importa scheda", () => startDay(), "primary");
+  return trainingDays(active(0).rows)
     .map((day) => btn("Giorno " + day, () => startDay(day)))
     .join("");
 }
@@ -174,14 +175,19 @@ import {
 const icon = (a) => createElement(a).outerHTML;
 function home() {
   const monday = week(now());
-  const sessions = d.history.filter((h) => week(h.finish) === monday);
-  const n = sessions.length;
   const plan = active(0);
-  const nextDay = plan && !d.session && n > 0 && n < 3 &&
-    [1, 2, 3].find((day) =>
-      plan.rows.some((row) => row.day === day) &&
-      !sessions.some((h) => h.version === plan.id && h.day === day)
-    );
+  const schedule = trainingDays(plan?.rows);
+  const done = new Set(d.history
+    .filter(h => h.version === plan?.id && week(h.finish) === monday &&
+      schedule.includes(h.day) && !h.trial)
+    .map(h => h.day));
+  const nextDay = !d.session && done.size && schedule.find(day => !done.has(day));
+  const goal = schedule.length
+    ? `<small>Da lunedì</small><b>${done.size} di ${schedule.length} completati</b>
+       <progress max="${schedule.length}" value="${done.size}"></progress>
+       <div class="row">${schedule.map(day =>
+         `<small>${done.has(day) ? "🟢" : "○"} Giorno ${day}</small>`).join("")}</div>`
+    : "<p>Carica la scheda per vedere quante giornate prevede.</p>";
   const shopping = unique(d.menu.filter((x) => !x.free).map(foodKey));
   const check = d.checks.at(-1);
   const last = d.history.at(-1);
@@ -194,7 +200,7 @@ function home() {
   return `${last && last === justFinished && !d.session ? workoutRecap(last) : ""}<div class="welcome"><h1>${new Date().getHours() < 18 ? "Buongiorno" : "Buonasera"}${cloud.admin ? ", Admin" : ", " + esc(d.nickname || "Rosy")} 👋</h1>Pronta per il tuo allenamento?</div>
  ${!active(0) && !active(1) ? planInput() : ""}<div class="board"><section class="lift"><h2>${icon(Dumbbell)} Allenamento di oggi</h2>
  ${d.session ? `<b>Giorno ${esc(d.session.day)}</b>${btn("Riprendi allenamento", () => go(1), "primary")}` : `<p>${active(0) ? "Scegli il giorno" : "Importa la scheda per iniziare"}</p>${blockPicker()}<div class="day">${days()}</div>`}${pdfTools(active(0), 0)}</section>
- <section><h2>${icon(CalendarDays)} Obiettivo settimanale</h2><small>Da lunedì</small><b>${n} di 3 completati</b><progress max="3" value="${n}"></progress><div class="row">${[1, 2, 3].map((i) => `<small>${i <= n ? "🟢" : "○"} Sessione ${i}</small>`).join("")}</div>${
+ <section><h2>${icon(CalendarDays)} Obiettivo settimanale</h2>${goal}${
    nextDay
      ? btn("Continua · Giorno " + nextDay, () => startDay(nextDay), "primary")
      : ""
@@ -400,7 +406,7 @@ function trainingHistory() {
 function train() {
   const s = d.session;
   if (!s)
-    return `<section>${active(0) ? "Seleziona il giorno" : "Importa la scheda per iniziare"}<p>${esc(active(0)?.info)}</p>${blockPicker()}${active(0) ? `<label class="trial"><input id="trial" type="checkbox"> Modalità prova · senza registrare i risultati</label>` : ""}<p>${days()}</p>${pdfTools(active(0), 0)}</section>${trainingHistory()}${archive(0, false)}`;
+    return `<section>${active(0) ? "Seleziona il giorno" : "Importa la scheda per iniziare"}<p>${esc(active(0)?.info)}</p>${blockPicker()}${active(0) ? `<label class="trial"><input id="trial" type="checkbox"> Modalità prova · senza registrare i risultati</label>` : ""}<div class="day">${days()}</div>${pdfTools(active(0), 0)}</section>${trainingHistory()}${archive(0, false)}`;
   if (!s.items[focus]) focus = 0;
   const i = focus,
     x = s.items[i],
@@ -556,7 +562,7 @@ function archive(k, showActive = true) {
     .join("");
 }
 const formats = [
-  "Giorno (1–3) | Esercizio | Serie | Ripetizioni | Recupero (s) | Note facoltative",
+  "Giorno (1–7) | Esercizio | Serie | Ripetizioni | Recupero (s) | Note facoltative",
   "Pasto | Gruppo | Alimento | Quantità | Unità | Crudo/cotto/NA | Kcal | Proteine | Carboidrati | Grassi",
 ];
 function parse() {
@@ -574,7 +580,7 @@ function parse() {
       ) {
         if (
           !kind &&
-          [1, 2, 3].includes(num(0)) &&
+          validDay(num(0)) &&
           Number.isInteger(num(2)) &&
           num(2) > 0 &&
           (a[4] === "NA" || (Number.isFinite(num(4)) && num(4) >= 0))
@@ -606,11 +612,8 @@ function parse() {
       }
       throw Error("Riga " + (i + 1) + " incompleta o non valida");
     });
-  if (
-    !rows.length ||
-    (!kind && [1, 2, 3].some((day) => !rows.some((x) => x.day === day)))
-  )
-    throw Error(kind ? "Inserisci la dieta" : "Inserisci tutti e tre i giorni");
+  if (!rows.length)
+    throw Error(kind ? "Inserisci la dieta" : "Inserisci almeno un esercizio");
   if (!kind)
     rows.forEach((row, i) => {
       if (row.sequence && row.sequence.length !== row.count)
@@ -630,7 +633,8 @@ function parse() {
 function workoutSummary() {
   try {
     const rows = parse();
-    return [1, 2, 3]
+    const schedule = trainingDays(rows);
+    return `<b>${schedule.length === 1 ? "1 giorno" : schedule.length + " giorni"} nella scheda</b>` + schedule
       .map((day) => {
         const group = rows.filter((row) => row.day === day);
         return `<details><summary>Giorno ${day} · ${group.length} esercizi</summary>${group
@@ -648,7 +652,7 @@ function workoutSummary() {
 function editor() {
   if (kind && pdf && dietDraft) return dietReview();
   const recognized = !kind && pdf && draft.includes("[p.");
-  return `<h2>${kind ? "Dieta" : "Allenamento"} · Verifica</h2><label>PDF locale<input type=file accept="application/pdf" id="file"></label><div class="grid">${pdf ? `<section>Pagina ${preview}/${source.length} ${btn("‹", () => (preview = Math.max(1, preview - 1)))}${btn("›", () => (preview = Math.min(source.length, preview + 1)))}<canvas></canvas>${btn("Leggi pagina con OCR", scan)}<small>Il testo riconosciuto si aggiunge alla bozza. Elimina eventuali duplicati.</small></section>` : ""}<section>${recognized ? `<h2>Scheda riconosciuta</h2><p>Apri i tre giorni e confrontali con il PDF. Le ripetizioni separate da / seguono i blocchi di tre settimane. SS indica una superserie. NA lascia il timer spento.</p><div id="workout-summary">${workoutSummary()}</div>` : ""}Una riga per voce, separa i campi con |<p>${formats[kind]}</p>${kind ? "Macro in grammi e kcal per porzione. Stesso pasto e gruppo = alternative. Solo dieta giornaliera ripetibile senza vincoli aggiuntivi o frequenze." : ""}
+  return `<h2>${kind ? "Dieta" : "Allenamento"} · Verifica</h2><label>PDF locale<input type=file accept="application/pdf" id="file"></label><div class="grid">${pdf ? `<section>Pagina ${preview}/${source.length} ${btn("‹", () => (preview = Math.max(1, preview - 1)))}${btn("›", () => (preview = Math.min(source.length, preview + 1)))}<canvas></canvas>${btn("Leggi pagina con OCR", scan)}<small>Il testo riconosciuto si aggiunge alla bozza. Elimina eventuali duplicati.</small></section>` : ""}<section>${recognized ? `<h2>Scheda riconosciuta</h2><p>Apri i giorni rilevati e confrontali con il PDF. Le ripetizioni separate da / seguono i blocchi di tre settimane. SS indica una superserie. NA lascia il timer spento.</p>` : ""}${kind ? "" : `<div id="workout-summary">${workoutSummary()}</div>`}Una riga per voce, separa i campi con |<p>${formats[kind]}</p>${kind ? "Macro in grammi e kcal per porzione. Stesso pasto e gruppo = alternative. Solo dieta giornaliera ripetibile senza vincoli aggiuntivi o frequenze." : ""}
  ${manual()}<textarea id="draft" rows=11>${esc(draft)}</textarea><small>${source.length ? "Testo non verificato. Correggi ordine, omissioni e formato. Per le scansioni usa OCR." : "Inserimento manuale disponibile."}</small><small id="verify"></small><label><input id="ok" type=checkbox> Ho verificato ogni riga e tutti i vincoli del piano.</label>${btn(
    "Conferma e attiva",
    () => {
@@ -1709,14 +1713,14 @@ async function loadPlans(box) {
         !/^data:application\/pdf;base64,JVBERi0[A-Za-z0-9+/=]+$/.test(p.pdf) ||
         typeof p.text !== "string",
     ) ||
-    ![1, 2, 3].every((day) => pair[0].rows.some((x) => x.day === day)) ||
+    !Array.isArray(pair[0].rows) || !pair[0].rows.length ||
     pair[0].rows.some(
       (x) =>
         !x.name ||
         !Number.isInteger(x.count) ||
         x.count < 1 ||
         !(x.rest === null || (Number.isFinite(x.rest) && x.rest >= 0)) ||
-        ![1, 2, 3].includes(x.day) ||
+        !validDay(x.day) ||
         ![1, -1, undefined].includes(x.pair),
     ) ||
     !pair[1].normal
@@ -1734,7 +1738,7 @@ async function loadPlans(box) {
   render();
 }
 function reviewPlans() {
-  return `<h2>Verifica i due piani</h2><p>Apri gli originali e confronta le voci prima di attivarli. I piani precedenti resteranno in archivio. Il nuovo piano sostituirà il menu e la lista della spesa.</p>${incoming.map((p, i) => `<section><h2>${i ? "Alimentazione" : "Allenamento · " + p.rows.length + " esercizi"}</h2>${pdfTools(p, i)}<p>${esc(p.info)}</p><details><summary>Controlla dati estratti</summary><pre>${esc(p.text)}</pre></details><label><input id="confirm${i}" type=checkbox> Ho verificato questo piano</label></section>`).join("")}${btn(
+  return `<h2>Verifica i due piani</h2><p>Apri gli originali e confronta le voci prima di attivarli. I piani precedenti resteranno in archivio. Il nuovo piano sostituirà il menu e la lista della spesa.</p>${incoming.map((p, i) => `<section><h2>${i ? "Alimentazione" : "Allenamento · " + trainingDays(p.rows).length + " gg · " + p.rows.length + " esercizi"}</h2>${pdfTools(p, i)}<p>${esc(p.info)}</p><details><summary>Controlla dati estratti</summary><pre>${esc(p.text)}</pre></details><label><input id="confirm${i}" type=checkbox> Ho verificato questo piano</label></section>`).join("")}${btn(
     "Attiva i due piani",
     () => {
       if (!$("#confirm0").checked || !$("#confirm1").checked)

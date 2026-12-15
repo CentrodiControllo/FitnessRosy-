@@ -13,4 +13,10 @@ Accedi con email e password. L’utente e l’amministratore condividono un solo
 
 Con Node 22.12+ esegui `npm ci`, `npm run build` e pubblica il contenuto di dist su gh-pages. Il progetto usa Firebase Auth email/password e Firestore Standard. Gli UID consentiti in cloud.js devono corrispondere a firestore.rules. Le regole vanno applicate nella console Firebase. Le credenziali personali e gli archivi privati non vanno mai inseriti nel repository.
 
-Test logici con `node --test tests/*.test.js`. Per il collaudo con utenti fittizi avvia l’emulatore Firestore su 127.0.0.1:8897 con progetto demo-rosy vuoto e firestore.rules. Avvia `bash tests/demo.sh` e poi `python tests/accounts.py` con Playwright e Chromium. La configurazione simulata è generata in una cartella temporanea.
+Test logici con `node --test tests/*.test.js`. Per il collaudo con utenti fittizi avvia l’emulatore Firestore su 127.0.0.1:8897 con progetto demo-rosy vuoto e firestore.rules. Avvia `bash tests/demo.sh` e poi `python tests/accounts.py` con Playwright, Chromium e ReportLab. La configurazione simulata è generata in una cartella temporanea.
+
+## Giorni della scheda
+
+Prima dell’attivazione scegli **Importa scheda**. Il lettore riconosce le tabelle compatibili con intestazioni di giornata numerate da 1 a 7 o indicate da A a G. Controlla il riepilogo dei giorni e degli esercizi prima della conferma. Per scansioni e formati diversi usa l’OCR o correggi le righe nella bozza.
+
+Dalla Home puoi scegliere i giorni presenti nella scheda attiva. Da lunedì ogni giornata completata conta una volta per l’obiettivo. Le ripetizioni restano nello storico e nelle statistiche. Continua apre il primo giorno mancante. Se cambi scheda riparte il conteggio per la scheda nuova.

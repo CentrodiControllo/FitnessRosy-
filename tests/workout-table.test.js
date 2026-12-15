@@ -20,3 +20,16 @@ test("column order, training blocks, supersets across pages and variable sets",(
   pages[1].pop();
   assert.equal(workoutTable(pages),null);
 });
+
+test("una o più giornate, anche su pagine separate", () => {
+  const page = label => [[15,35,label],[15,60,"Esercizio"],[150,60,"Set x Rip"],
+    [240,60,"Rec"],[300,60,"Note"],[15,90,"Squat"],[150,90,"2x8"],[240,90,"45s"]];
+  for (let n=1;n<=7;n++) {
+    const pages = Array.from({length:n}, (_,i) => page("Giorno "+(i+1)));
+    assert.deepEqual(workoutTable(pages).split("\n").map(line=>Number(line.split("|")[0])),
+      pages.map((_,i)=>i+1));
+  }
+  assert.match(workoutTable([page("Seduta B - Gambe")]),/^2 \|/);
+  assert.equal(workoutTable([page("Giorno 8")]),null);
+  assert.equal(workoutTable([page("Giorno 1"),[[15,30,"Giorno 2"]]]),null);
+});

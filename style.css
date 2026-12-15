@@ -250,6 +250,7 @@ nav {
 .tiles,
 .day {
   display: flex;
+  flex-wrap: wrap;
   gap: 7px;
 }
 .tiles button {
@@ -352,7 +353,7 @@ b {
     padding: 12px 10px 120px;
   }
   .day button {
-    flex: 1;
+    flex: 1 0 75px;
   }
 }
 @media (max-width: 360px) {
