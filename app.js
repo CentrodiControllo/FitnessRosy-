@@ -1928,48 +1928,6 @@ function exercisePicker(s, i) {
    .join("")}</div>`;
 }
 
-const installedFull = matchMedia("(display-mode: fullscreen)");
-const enterFullScreen = () =>
-  document.documentElement.requestFullscreen({ navigationUI: "hide" });
-
-let automaticScreen = document.fullscreenEnabled && !installedFull.matches;
-async function expandOnce() {
-  if (!automaticScreen || document.fullscreenElement || installedFull.matches)
-    return;
-  automaticScreen = false;
-  try {
-    await enterFullScreen();
-  } catch {
-    // Embedded browsers can refuse fullscreen.
-  }
-}
-
-if (automaticScreen) {
-  document.addEventListener(
-    "click",
-    (event) => {
-      if (!automaticScreen || !event.isTrusted || !event.detail) return;
-      if (
-        event.target.closest(
-          "dialog, [data-reader], #restAlert, #restCustomize, #restNotice, a, input, select, textarea, label, [contenteditable]",
-        )
-      )
-        return;
-      expandOnce();
-    },
-    true,
-  );
-
-  // Only request on load if the browser explicitly allows it without a gesture.
-  navigator.permissions
-    ?.query({ name: "fullscreen", allowWithoutGesture: true })
-    .then(({ state }) => {
-      if (state === "granted" && document.visibilityState === "visible")
-        expandOnce();
-    })
-    .catch(() => {});
-}
-
 render();
 cloud?.subscribe((updated, changed) => {
   if (

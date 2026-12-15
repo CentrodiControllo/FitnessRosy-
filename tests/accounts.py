@@ -7,7 +7,7 @@ def click(p,label):
     p.get_by_text(label,exact=True).first.click()
     p.wait_for_timeout(200)
 def login(uid):
-    p=b.new_page(viewport=dict(width=390,height=844),service_workers='block')
+    p=b.new_page(has_touch=True,viewport=dict(width=390,height=844),service_workers='block')
     p.set_default_timeout(12000)
     p.on('pageerror',lambda e: errors.append(str(e)))
     p.on('dialog',lambda a:(print(a.message),a.accept()))
@@ -49,6 +49,12 @@ with sync_playwright() as pw:
     sync(a)
     r=login(owner)
     assert 'Admin' not in r.inner_text('#status')
+    assert r.request.get("http://127.0.0.1:4181/app.webmanifest").json()["display"] == "standalone"
+    assert r.evaluate("!document.fullscreenElement")
+    r.locator("nav button").nth(2).tap()
+    r.wait_for_selector("main h1:text-is('Alimentazione')")
+    assert r.evaluate("!document.fullscreenElement")
+    click(r,'Home')
     click(r,'Giorno 1')
     click(r,'Serie completata')
     sync(r)
