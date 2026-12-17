@@ -1,3 +1,4 @@
+import { watchRosyUpdates, offerRosyUpdate } from "./update-check.js";
 import { mountRosyAI, configureRosyAI, rosyAIButton } from "./rosy-ai.js";
 import { editPortrait, showPortrait } from "./portrait.js";
 import { alertControl, checkRest } from "./rest-alert.js";
@@ -15,34 +16,6 @@ import { dietText, parseDiet } from "./diet.js";
 import { workoutTable, exerciseFields, trainingDays, validDay } from "./workout-table.js";
 import { get, set } from "./archive.js";
 import worker from "pdfjs-dist/build/pdf.worker.min.mjs?url";
-if (import.meta.env.PROD && navigator.serviceWorker) {
-  navigator.serviceWorker
-    .register("./sw.js", { updateViaCache: "none" })
-    .then((reg) => {
-      function offer() {
-        if (
-          !reg.waiting ||
-          !navigator.serviceWorker.controller ||
-          document.querySelector("#upgrade")
-        )
-          return;
-        const link = document.createElement("a");
-        link.id = "upgrade";
-        link.href = "./aggiorna.html";
-        link.textContent = "Aggiornamento disponibile · apri la nuova versione";
-        document.querySelector("header").after(link);
-      }
-      function watch() {
-        reg.installing?.addEventListener("statechange", () =>
-          setTimeout(offer, 0),
-        );
-      }
-      reg.addEventListener("updatefound", watch);
-      watch();
-      offer();
-    })
-    .catch(() => {});
-}
 const $ = (s) => document.querySelector(s),
   esc = (s) =>
     String(s ?? "")
@@ -61,6 +34,17 @@ let page = 0,
   preview = 1,
   source = [],
   busy = false;
+let editing = false;
+if (import.meta.env.PROD && navigator.serviceWorker) {
+  watchRosyUpdates({offer:()=>offerRosyUpdate(()=>{
+    if (busy || document.querySelector("dialog[open],.sessionHead")) {
+      alert("Completa l’operazione o chiudi l’allenamento prima di aggiornare.");
+      return false;
+    }
+    if (editing && !confirm("Potresti avere modifiche non salvate nel modulo aperto. Aggiornare ora?")) return false;
+    return true;
+  })}).catch(()=>{});
+}
 import config from "./firebase-config.js";
 const cloud = await (await import("./cloud.js")).connect(config);
 const currentAiUser = () => {
@@ -1380,7 +1364,6 @@ function more() {
     },
   )}<small>Opzionale. Una copia al primo salvataggio del giorno, ultime tre giornate. La cancellazione del browser elimina anche le copie.</small></p><p>${btn("Esporta backup", backup)}</p><label>Ripristina copia personale<input type=file id="restore" accept=".backup"></label></section>`;
 }
-let editing = false;
 document.addEventListener("input", ({ target }) => {
   // Unsaved forms (check, recipe, import, etc.) must survive a remote snapshot.
   if (

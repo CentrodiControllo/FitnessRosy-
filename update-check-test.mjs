@@ -1,0 +1,55 @@
+import assert from "node:assert/strict";
+import {watchRosyUpdates} from "./update-check.js";
+const flush=()=>new Promise(r=>setImmediate(r));
+const doc=Object.assign(new EventTarget(),{visibilityState:"visible"});
+const win=new EventTarget();
+const active={state:"activated"};
+const reg=Object.assign(new EventTarget(),{active,waiting:null,installing:null});
+let time=0, checks=0, offers=0, tick, cancelled=false, fail=false;
+reg.update=async()=>{checks++;if(fail)throw Error("offline");};
+const sw=Object.assign(new EventTarget(),{controller:active,register:async(path,options)=>{assert.equal(path,"./sw.js");assert.equal(options.updateViaCache,"none");return reg;}});
+const nav={serviceWorker:sw,onLine:true};
+const dispose=await watchRosyUpdates({nav,doc,win,now:()=>time,schedule:(fn,ms)=>{assert.equal(ms,180000);tick=fn;return 7;},cancel:id=>{assert.equal(id,7);cancelled=true;},offer:()=>offers++});
+assert.equal(checks,1);assert.equal(offers,0);
+win.dispatchEvent(new Event("focus"));await flush();assert.equal(checks,1);
+time+=16000;doc.visibilityState="hidden";tick();await flush();assert.equal(checks,1);
+doc.visibilityState="visible";doc.dispatchEvent(new Event("visibilitychange"));await flush();assert.equal(checks,2);
+nav.onLine=false;time+=16000;tick();await flush();assert.equal(checks,2);
+nav.onLine=true;fail=true;win.dispatchEvent(new Event("online"));await flush();assert.equal(checks,3);
+fail=false;time+=16000;tick();await flush();assert.equal(checks,4);
+const next=Object.assign(new EventTarget(),{state:"installing"});
+reg.installing=next;reg.dispatchEvent(new Event("updatefound"));
+assert.equal(offers,0);
+next.state="installed";reg.waiting=next;next.dispatchEvent(new Event("statechange"));assert.ok(offers>=1);
+const oldChecks=checks;
+time+=180000;tick();await flush();assert.equal(checks,oldChecks);
+reg.waiting=null;reg.installing=null;sw.controller=next;sw.dispatchEvent(new Event("controllerchange"));assert.ok(offers>=2);
+dispose();assert.equal(cancelled,true);
+time+=180000;win.dispatchEvent(new Event("focus"));await flush();assert.equal(checks,oldChecks);
+// First installation should not offer an update.
+const firstReg=Object.assign(new EventTarget(),{active:null,waiting:null,installing:null,update:async()=>{}});
+const firstSw=Object.assign(new EventTarget(),{controller:null,register:async()=>firstReg});
+let firstOffers=0;
+const stop=await watchRosyUpdates({nav:{serviceWorker:firstSw,onLine:true},doc,win,offer:()=>firstOffers++,schedule:()=>0,cancel:()=>{}});
+const first=Object.assign(new EventTarget(),{state:"installing"});
+firstReg.installing=first;firstReg.dispatchEvent(new Event("updatefound"));
+first.state="installed";first.dispatchEvent(new Event("statechange"));
+firstSw.controller=first;firstReg.active=first;firstSw.dispatchEvent(new Event("controllerchange"));
+assert.equal(firstOffers,0);stop();
+console.log("PASS: initial check, throttled foreground checks, offline, periodic retry, waiting worker, controller change, no first-install prompt.");
+const {offerRosyUpdate}=await import("./update-check.js");
+let inserted=null, allowed=false;
+const fakeDoc={
+  querySelector(sel){return sel==="#upgrade"?inserted:{after(link){inserted=link;}};},
+  createElement(){const el=new EventTarget();el.setAttribute=()=>{};return el;}
+};
+globalThis.document=fakeDoc;
+offerRosyUpdate(()=>allowed);
+assert.equal(inserted.textContent,"Nuova versione disponibile – Aggiorna");
+assert.equal(inserted.href,"./aggiorna.html");
+const original=inserted;
+offerRosyUpdate(()=>true);assert.equal(inserted,original);
+let click=new Event("click",{cancelable:true});inserted.dispatchEvent(click);assert.equal(click.defaultPrevented,true);
+allowed=true;click=new Event("click",{cancelable:true});inserted.dispatchEvent(click);assert.equal(click.defaultPrevented,false);
+delete globalThis.document;
+console.log("PASS: single update prompt and explicit click guard.");

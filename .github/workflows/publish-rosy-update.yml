@@ -1,0 +1,44 @@
+name: Publish Fitness Rosy update checks
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/publish-rosy-update.yml'
+permissions:
+  contents: write
+concurrency:
+  group: publish-rosy-update
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: node --test tests/*.test.js && node rosy-ai-test.mjs && node update-check-test.mjs
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install playwright && python -m playwright install --with-deps chromium
+      - run: python tests/navigation-smoke.py
+      - run: npm run build
+      - name: Publish only if source and existing live branch are unchanged
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch origin main gh-pages
+          test "$(git rev-parse origin/main)" = "$GITHUB_SHA"
+          test "$(git rev-parse origin/gh-pages)" = "c85aee491da9abd91a6cf1b23793507cf679e4fd"
+          git worktree add --detach /tmp/rosy-live origin/gh-pages
+          rsync -a --delete --exclude=.git --exclude=CNAME --exclude=.nojekyll dist/ /tmp/rosy-live/
+          cd /tmp/rosy-live
+          touch .nojekyll
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Publish Fitness Rosy update checks"
+          git push origin HEAD:gh-pages
