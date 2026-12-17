@@ -435,6 +435,7 @@ export async function startSync(db, uid, exit) {
   return {
     key,
     admin: uid === administrator,
+    aiUser: () => auth.currentUser?.uid === uid ? auth.currentUser : null,
     initial: structuredClone(shown),
     async fits(data) {
       return new TextEncoder().encode(await encode(data)).length < 700000;
@@ -543,3 +544,4 @@ export async function startSync(db, uid, exit) {
     },
   };
 }
+

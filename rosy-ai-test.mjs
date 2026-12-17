@@ -1,0 +1,26 @@
+import assert from "node:assert/strict";
+import {askFitnessAI, promptFor} from "./rosy-ai-client.js";
+let calls=0;
+const user={getIdToken:async()=>"fake-test-token"};
+const fetcher=async(url,request)=>{
+ calls++;
+ assert.equal(url,"https://controlroom-ai.pasquale-lmpsrl.workers.dev/v1/text");
+ assert.equal(request.headers.Authorization,"Bearer fake-test-token");
+ const data=JSON.parse(request.body);
+ assert.equal(data.app,"fitness-rosy");assert.equal(data.model,"gpt-6-luna");
+ assert.match(data.text,/Squat/);
+ assert.equal(data.requestId,"test-id-123456789");
+ return Response.json({status:"completed",text:"Prova",usage:{costNusd:5000}});
+};
+assert.match(promptFor("recipe","Pomodori, riso"),/non suggerire restrizioni/);
+assert.throws(()=>promptFor("unknown","x"));assert.throws(()=>promptFor("exercise","x".repeat(1001)));
+await assert.rejects(askFitnessAI({kind:"exercise",context:"Squat",user:null,fetcher}),/Firebase/);
+assert.equal(calls,0);
+const answer=await askFitnessAI({kind:"exercise",context:"Squat",user,fetcher,requestId:"test-id-123456789"});
+assert.deepEqual(answer,{text:"Prova",complete:true,costNusd:5000});
+assert.equal(calls,1);
+await assert.rejects(askFitnessAI({kind:"recipe",context:"Riso",user,fetcher:async()=>Response.json({error:"budget_exhausted"},{status:429})}),/Budget/);
+const abort=new AbortController();abort.abort();
+await assert.rejects(askFitnessAI({kind:"exercise",context:"Squat",user,fetcher,signal:abort.signal}),/annullata/);
+assert.equal(calls,1);
+console.log("PASS: fixed model and endpoint, explicit prompt scope, local account block, token, budget, cancellation; no real calls.");

@@ -1,3 +1,4 @@
+import { mountRosyAI, configureRosyAI } from "./rosy-ai.js";
 import { editPortrait, showPortrait } from "./portrait.js";
 import { alertControl, checkRest } from "./rest-alert.js";
 import { priorLoads, difference } from "./loads.js";
@@ -62,6 +63,7 @@ let page = 0,
   busy = false;
 import config from "./firebase-config.js";
 const cloud = await (await import("./cloud.js")).connect(config);
+configureRosyAI(() => cloud.aiUser());
 const db = cloud.key,
   now = () => Date.now(),
   date = (t) => new Date(t).toLocaleDateString("it-IT");
@@ -1377,6 +1379,7 @@ function render() {
     [home, train, nutrition, progress, more, editor, reviewPlans, pdfChoice][
       page
     ]();
+  mountRosyAI($("main"), page, cloud.aiUser());
   $("nav").innerHTML = pages
     .map(
       (p, i) =>
@@ -1965,3 +1968,4 @@ cloud?.subscribe((updated, changed) => {
   } else if (page === 4) render();
   return true;
 });
+

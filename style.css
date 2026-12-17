@@ -1025,3 +1025,12 @@ body:not(.customPortrait):before {
   nav {display:grid;grid-template-columns: .85fr 1.18fr 1.28fr 1fr .75fr;gap:2px;padding:6px}
   nav button {width:100%;font-size:clamp(9px,2.7vw,13px);padding-inline:0;min-width:0}
 }
+
+
+.rosy-ai button { margin: .35rem .35rem .1rem 0; }
+.rosy-ai small { display:block; margin-bottom:.5rem; }
+.rosy-ai-dialog { box-sizing:border-box; width:min(92vw,40rem); max-height:85dvh; overflow:auto; background:#242039; color:#fff; border:1px solid #aa91d7; border-radius:1rem; padding:1rem; }
+.rosy-ai-dialog::backdrop { background:#0009; }
+.rosy-ai-dialog textarea { width:100%; box-sizing:border-box; }
+.rosy-ai-dialog .row { flex-wrap:wrap; margin-top:.8rem; }
+.rosy-ai-output { white-space:pre-wrap; overflow-wrap:anywhere; }

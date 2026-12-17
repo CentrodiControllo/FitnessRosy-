@@ -20,3 +20,7 @@ Test logici con `node --test tests/*.test.js`. Per il collaudo con utenti fittiz
 Prima dell’attivazione scegli **Importa scheda**. Il lettore riconosce le tabelle compatibili con intestazioni di giornata numerate da 1 a 7 o indicate da A a G. Controlla il riepilogo dei giorni e degli esercizi prima della conferma. Per scansioni e formati diversi usa l’OCR o correggi le righe nella bozza.
 
 Dalla Home puoi scegliere i giorni presenti nella scheda attiva. Da lunedì ogni giornata completata conta una volta per l’obiettivo. Le ripetizioni restano nello storico e nelle statistiche. Continua apre il primo giorno mancante. Se cambi scheda riparte il conteggio per la scheda nuova.
+
+
+## Assistente IA
+Disponibile in Allenamento, Alimentazione e Altro. In Altro, copia il codice utente del singolo account Firebase per l'autorizzazione in ControlRoom (Fitness Rosy). Modello GPT-6 Luna, budget e costi condivisi, autorizzazioni per singola persona. Nessuna modifica all'archivio; invio esplicito del solo testo digitato. Il servizio non prescrive piani alimentari o allenamenti personalizzati.
