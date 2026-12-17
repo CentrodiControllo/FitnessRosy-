@@ -1034,3 +1034,7 @@ body:not(.customPortrait):before {
 .rosy-ai-dialog textarea { width:100%; box-sizing:border-box; }
 .rosy-ai-dialog .row { flex-wrap:wrap; margin-top:.8rem; }
 .rosy-ai-output { white-space:pre-wrap; overflow-wrap:anywhere; }
+
+/* Always reachable account switch, separate from the bottom navigation. */
+#accountExit { font-size: .82rem; padding: 6px 12px; min-height: 36px; border-radius:20px; margin:4px 0; background:#15092f; }
+nav { padding-bottom:calc(8px + env(safe-area-inset-bottom, 0px)); }

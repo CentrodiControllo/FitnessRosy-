@@ -102,7 +102,7 @@ export async function connect(config) {
   const loaded = waitForStep("Account verificato · apertura dei dati…",
     "Apertura dei dati in attesa. Controlla la connessione e riprova.");
   try {
-    const sync = await startSync(getFirestore(app), uid, exit);
+    const sync = await startSync(getFirestore(app), uid, exit, () => auth.currentUser);
     loaded();
     return sync;
   } catch (error) {
@@ -192,7 +192,7 @@ function accept(r, server, incoming) {
   }
 }
 
-export async function startSync(db, uid, exit) {
+export async function startSync(db, uid, exit, readCurrentUser = () => null) {
   const key = "rosy-user-" + uid,
     ref = doc(db, "users", owner);
   // Preserve a device-local copy before upgrading the old record format.
@@ -435,7 +435,10 @@ export async function startSync(db, uid, exit) {
   return {
     key,
     admin: uid === administrator,
-    aiUser: () => auth.currentUser?.uid === uid ? auth.currentUser : null,
+    aiUser: () => {
+      const user = readCurrentUser();
+      return user?.uid === uid ? user : null;
+    },
     initial: structuredClone(shown),
     async fits(data) {
       return new TextEncoder().encode(await encode(data)).length < 700000;

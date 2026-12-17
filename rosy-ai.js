@@ -1,4 +1,7 @@
 import {askFitnessAI, promptFor} from "./rosy-ai-client.js";
+const escapeAttr = value => String(value ?? "").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll('"',"&quot;");
+export const rosyAIButton = (kind,context) =>
+  `<button type="button" data-rosy-ai="${kind}" data-ai-context="${escapeAttr(context)}">${kind==="exercise"?"Spiegazione IA":"Preparazione IA"}</button>`;
 export function mountRosyAI(main,page,user){
   if(![1,2,4].includes(page))return;
   const section=document.createElement("section");
@@ -6,7 +9,7 @@ export function mountRosyAI(main,page,user){
   const heading=document.createElement("h2");heading.textContent="Assistente IA";
   section.append(heading);
   const note=document.createElement("small");
-  note.textContent="GPT-6 Luna · Budget condiviso di ControlRoom. Nessun dato dell’archivio viene inviato automaticamente.";
+  note.textContent="GPT-6 Luna · Nessun dato dell’archivio viene inviato automaticamente.";
   section.append(note);
   if(!user){section.append(" Accedi online per usare l’assistente.");main.append(section);return;}
   if(page===4){
@@ -26,14 +29,14 @@ export function configureRosyAI(getUser){
   document.addEventListener("click",event=>{
     const button=event.target.closest("button[data-rosy-ai]");
     if(!button||dialog?.open)return;
-    const user=getUser();if(!user)return;
+    const user=getUser();if(!user){alert("Accedi online per usare l’assistente IA.");return;}
     const kind=button.dataset.rosyAi;
     const exercise=kind==="exercise";
     dialog=document.createElement("dialog");dialog.className="rosy-ai-dialog";
     const title=document.createElement("h2");title.textContent=exercise?"Spiegazione esercizio":"Preparazione ricetta";
     const label=document.createElement("label");label.textContent=exercise?"Nome dell’esercizio":"Ingredienti previsti dal tuo piano";
-    const input=document.createElement("textarea");input.rows=3;input.maxLength=1000;input.placeholder=exercise?"Es. Lat machine":"Es. Riso, zucchine, pollo";label.append(input);
-    const note=document.createElement("small");note.textContent="Invia solo i dati che inserisci qui, senza nomi, misure, documenti o dati sanitari. La richiesta usa il budget condiviso e non modifica il tuo piano.";
+    const input=document.createElement("textarea");input.rows=3;input.maxLength=1000;input.value=String(button.dataset.aiContext||"").slice(0,1000);input.placeholder=exercise?"Es. Lat machine":"Es. Riso, zucchine, pollo";label.append(input);
+    const note=document.createElement("small");note.textContent="Verrà inviato solo il testo mostrato qui. Non inserire nomi personali, misure, documenti o dati sanitari. La richiesta non modifica il tuo piano.";
     const output=document.createElement("p");output.className="rosy-ai-output";output.setAttribute("role","status");output.setAttribute("aria-live","polite");
     const send=document.createElement("button");send.type="button";send.className="primary";send.textContent="Chiedi a GPT-6 Luna";
     const close=document.createElement("button");close.type="button";close.textContent="Chiudi";

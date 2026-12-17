@@ -24,3 +24,5 @@ Dalla Home puoi scegliere i giorni presenti nella scheda attiva. Da lunedì ogni
 
 ## Assistente IA
 Disponibile in Allenamento, Alimentazione e Altro. In Altro, copia il codice utente del singolo account Firebase per l'autorizzazione in ControlRoom (Fitness Rosy). Modello GPT-6 Luna, budget e costi condivisi, autorizzazioni per singola persona. Nessuna modifica all'archivio; invio esplicito del solo testo digitato. Il servizio non prescrive piani alimentari o allenamenti personalizzati.
+
+Fitness Rosy è una PWA autonoma. Il pulsante Cambia account / Esci in alto e Esci in Altro usano la normale disconnessione Firebase, conservando eventuali modifiche non sincronizzate secondo la conferma esistente. Nessun accesso a ControlRoom è richiesto agli utenti di Rosy.

@@ -1,4 +1,4 @@
-import { mountRosyAI, configureRosyAI } from "./rosy-ai.js";
+import { mountRosyAI, configureRosyAI, rosyAIButton } from "./rosy-ai.js";
 import { editPortrait, showPortrait } from "./portrait.js";
 import { alertControl, checkRest } from "./rest-alert.js";
 import { priorLoads, difference } from "./loads.js";
@@ -63,7 +63,25 @@ let page = 0,
   busy = false;
 import config from "./firebase-config.js";
 const cloud = await (await import("./cloud.js")).connect(config);
-configureRosyAI(() => cloud.aiUser());
+const currentAiUser = () => {
+  try { return cloud.aiUser?.() ?? null; } catch { return null; }
+};
+configureRosyAI(currentAiUser);
+const accountExit = document.createElement("button");
+accountExit.type = "button";
+accountExit.id = "accountExit";
+accountExit.dataset.rosyLogout = "";
+accountExit.textContent = "Cambia account / Esci";
+document.querySelector("header").append(accountExit);
+document.addEventListener("click", async event => {
+  if (!event.target.closest("[data-rosy-logout]") || busy) return;
+  if (editing && !confirm("Potresti avere modifiche non salvate nel modulo aperto. Uscire?")) return;
+  busy = true;
+  accountExit.disabled = true;
+  try { await cloud.logout(); }
+  catch (error) { alert(error.message || "Uscita non riuscita."); }
+  finally { accountExit.disabled = false; busy = false; }
+});
 const db = cloud.key,
   now = () => Date.now(),
   date = (t) => new Date(t).toLocaleDateString("it-IT");
@@ -419,7 +437,7 @@ function train() {
   const adjust = (v) => (x.kg = Math.max(0, +(+$("#kg").value + v).toFixed(2)));
   const total = s.items.reduce((a, b) => a + Number(b.count), 0);
   return `<article class="sessionHead">${s.trial ? "<b>Modalità prova · non conta nei progressi</b>" : ""}<div class="row"><strong>Giorno ${esc(s.day)}${s.trainingWeek ? " · Sett. " + esc(s.trainingWeek) : ""}</strong><small id="duration"></small>${pdfTools(active(0), 0, x.page)}</div><div class="seriesProgress"><progress value="${s.log.length}" max="${total}"></progress><small>${s.log.length}/${total} serie</small></div>${exercisePicker(s, i)}${alertControl()}</article>
- <section><h2>${esc(x.name)}</h2>${progression(x)}${x.sequence ? esc(x.sequence.join(" • ")) + " rip. in sequenza" : esc(x.count) + " × " + esc(x.reps)} · ${x.rest == null ? "Recupero non cronometrato" : "Recupero " + esc(x.rest) + " s"}${x.page ? " · PDF pag. " + esc(x.page) : ""}${x.notes ? `<details class="instructions"><summary>Note e tecnica</summary>${esc(x.notes)}</details>` : ""}${loadTable(x, logs(s, i), records[0], kg)}
+ <section><h2>${esc(x.name)}</h2>${progression(x)}${x.sequence ? esc(x.sequence.join(" • ")) + " rip. in sequenza" : esc(x.count) + " × " + esc(x.reps)} · ${x.rest == null ? "Recupero non cronometrato" : "Recupero " + esc(x.rest) + " s"}${x.page ? " · PDF pag. " + esc(x.page) : ""}${x.notes ? `<details class="instructions"><summary>Note e tecnica</summary>${esc(x.notes)}</details>` : ""}${rosyAIButton("exercise",x.name)}${loadTable(x, logs(s, i), records[0], kg)}
  <p>Serie completate ${n}/${esc(x.count)}</p><label for="kg">Carico in kg ${x.kg == null ? "(proposta)" : ""}</label>
  <div class="row">${btn("−", () => adjust(-step))}<input style="width:45%" id="kg" type=number min=0 step=any value="${esc(kg)}">${btn("+", () => adjust(step))}</div>
  Passo ${[1, 2.5, 5].map((a) => btn(numberKg(a), () => (d.steps[x.name] = a), step === a ? "on" : "")).join("")}
@@ -1182,6 +1200,7 @@ function mealCard(meal) {
  <h2>${saved?.star ? "★ " : ""}${esc(dish.title)}</h2>
  ${meal.map((x) => `<div class="ingredient"><span>${esc(x.name)}${foodState(x)}</span><strong>${quantity(x)}</strong></div>`).join("")}
  <small class="nutrients">${foodTotal(meal)}</small>
+ ${rosyAIButton("recipe",meal.map(x=>x.name).join(", "))}
  <details class="method"><summary>${icon(ChefHat)} Come si prepara</summary><ol>${dish.steps
    .split("\n")
    .filter(Boolean)
@@ -1275,7 +1294,7 @@ function progress() {
     )}${d.checks.map((r) => esc(r.Data + " " + r.Note)).join("<br>")}${frequency()}<h2 id="library">Biblioteca esercizi</h2>${unique(
     d.plans[0].flatMap((p) => p.rows.map((x) => x.name)),
   )
-    .map((name) => `<section>${esc(name)}${summary(name)}</section>`)
+    .map((name) => `<section>${esc(name)}${rosyAIButton("exercise",name)}${summary(name)}</section>`)
     .join("")}`;
 }
 async function hash(text) {
@@ -1341,7 +1360,7 @@ function more() {
     )
     .join(
       "",
-    )}</section><section><h2>Archivio locale</h2><p><a href="./aggiorna.html">Aggiorna Fitness Rosy</a></p>I PDF rimangono nel browser su questo dispositivo. Usa soltanto dispositivi personali. ${cloud ? btn("Esci", () => cloud.logout()) + " Archivio persistente per dispositivo personale." : "Nessun accesso protetto o sincronizzazione."} Conserva le copie in uno spazio privato, il file non è cifrato.<p>${btn(d.auto ? "Disattiva copie locali" : "Attiva copie locali", () => (d.auto = !d.auto))}${btn(
+    )}</section><section><h2>Archivio locale</h2><p><a href="./aggiorna.html">Aggiorna Fitness Rosy</a></p>I PDF rimangono nel browser su questo dispositivo. Usa soltanto dispositivi personali. ${cloud ? '<button type="button" data-rosy-logout>Esci</button> Archivio persistente per dispositivo personale.' : "Nessun accesso protetto o sincronizzazione."} Conserva le copie in uno spazio privato, il file non è cifrato.<p>${btn(d.auto ? "Disattiva copie locali" : "Attiva copie locali", () => (d.auto = !d.auto))}${btn(
     "Recupera copia locale",
     async () => {
       const copies = (await get(db + "-snapshots")) || [];
@@ -1379,13 +1398,15 @@ function render() {
     [home, train, nutrition, progress, more, editor, reviewPlans, pdfChoice][
       page
     ]();
-  mountRosyAI($("main"), page, cloud.aiUser());
   $("nav").innerHTML = pages
     .map(
       (p, i) =>
         `<button data-i="${actions.push(() => go(i)) - 1}" class="${page === i ? "on" : ""}"><span>${icon(icons[i])}</span>${p}</button>`,
     )
     .join("");
+  // The navigation remains usable even if an optional assistant fails.
+  try { mountRosyAI($("main"), page, currentAiUser()); }
+  catch (error) { console.warn("Assistente IA non disponibile", error); }
   if (!cloud)
     $("#status").textContent =
       "Solo locale · " + (navigator.onLine ? "Online" : "Offline");
