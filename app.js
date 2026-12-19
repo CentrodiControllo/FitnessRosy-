@@ -1,3 +1,4 @@
+import { resumeToday, todayMinutes, historyMinutes, historyEstimated } from "./duration.js";
 import { watchRosyUpdates, offerRosyUpdate } from "./update-check.js";
 import { mountRosyAI, configureRosyAI, rosyAIButton } from "./rosy-ai.js";
 import { editPortrait, showPortrait } from "./portrait.js";
@@ -90,7 +91,10 @@ const go = (n) => {
   scrollTo(0, 0);
 };
 async function save() {
-  if (d.session) d.session.focus = focus;
+  if (d.session) {
+    d.session.focus = focus;
+    if (page === 1) resumeToday(d.session, now());
+  }
   if (cloud?.empty && JSON.stringify(d) === emptyArchive) return;
   await (cloud ? cloud.save(d) : set(db, d));
   if (d.auto) {
@@ -384,7 +388,7 @@ function trainingHistory() {
         go(1);
       };
       return `<div class="historyEntry"><h3>Giorno ${esc(h.day)} · ${stamp}</h3>
-      <small>${h.log.length} serie · ${Math.floor((h.finish - h.start) / 60000)} min</small>
+      <small>${h.log.length} serie · ${historyEstimated(h) ? "circa " : ""}${historyMinutes(h)} min</small>
       <details data-session="${d.history.length - 1 - position}"><summary>Vedi esercizi e carichi</summary></details>
       ${h.version === active(0)?.id ? btn("Ripeti allenamento", repeat, "on") : ""}
       ${btn(
@@ -472,6 +476,7 @@ function train() {
              focus = s.items.findIndex((a, j) => logs(s, j).length < a.count);
              if (focus < 0) {
                s.finish = now();
+               resumeToday(s, s.finish);
                if (!s.trial) {
                  d.history.push(s);
                  justFinished = s;
@@ -509,6 +514,7 @@ function train() {
 function tick() {
   checkRest(d.session);
   if (!$("#timer") || !d.session) return;
+  if (document.visibilityState === "visible") resumeToday(d.session, now());
   const remaining = d.session.paused ?? d.session.end - now();
   const finished =
     d.session.end > 0 && d.session.paused == null && remaining <= 0;
@@ -517,7 +523,7 @@ function tick() {
     ? "Recupero finito"
     : "Recupero · " + Math.max(0, Math.ceil(remaining / 1000)) + " s";
   $("#duration").textContent =
-    "Durata " + Math.floor((now() - d.session.start) / 60000) + " min";
+    "Durata oggi " + todayMinutes(d.session, now()) + " min";
 }
 setInterval(tick, 500);
 document.addEventListener("visibilitychange", tick);

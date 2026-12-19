@@ -28,3 +28,6 @@ Disponibile in Allenamento, Alimentazione e Altro. In Altro, copia il codice ute
 Fitness Rosy è una PWA autonoma. Il pulsante Cambia account / Esci in alto e Esci in Altro usano la normale disconnessione Firebase, conservando eventuali modifiche non sincronizzate secondo la conferma esistente. Nessun accesso a ControlRoom è richiesto agli utenti di Rosy.
 
 L’aggiornamento viene controllato all’avvio, al ritorno in primo piano e online, e ogni tre minuti mentre l’app è visibile. Il banner richiede una conferma manuale tramite Aggiorna; non attiva la nuova versione durante un allenamento o un’operazione in corso. Il sistema non cancella l’archivio locale o Firebase.
+
+## Durata giornaliera della sessione (19 dicembre 2026)
+Il timer Durata oggi conta dalla prima apertura della sessione nel giorno (continua se riaperta nello stesso giorno; riparte da zero se ripresa in un giorno diverso). Serie, carichi, identità della sessione e timer recupero restano invariati. Lo storico somma gli intervalli giornalieri fino all’ultima serie o conclusione; per sedute su più giorni è indicato un valore approssimativo, soprattutto per le sedute precedenti alla modifica. Le notifiche di recupero non cambiano.

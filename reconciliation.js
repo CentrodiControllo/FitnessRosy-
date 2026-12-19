@@ -1,3 +1,4 @@
+import { mergeDailyStarts } from "./duration.js";
 // Canonical wire form. A private PDF never enters the common ancestor or Firestore.
 export const fresh = () => ({
   plans: [[], []],
@@ -146,6 +147,7 @@ function mergeWorkout(b, l, r) {
   const recent = (l.log.at(-1)?.time || 0) > (r.log.at(-1)?.time || 0) ? l : r;
   const session = fields(b, l, r, (k, a, x, y) => {
     if (k === "log") return log;
+    if (k === "dailyStarts") return mergeDailyStarts(a, x, y);
     if (k === "items") return items;
     if (k === "finish") return Math.max(x || 0, y || 0) || undefined;
     if (["focus", "end", "paused"].includes(k)) {
