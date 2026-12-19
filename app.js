@@ -1,3 +1,4 @@
+import { correctSet } from "./set-correction.js";
 import { resumeToday, todayMinutes, historyMinutes, historyEstimated } from "./duration.js";
 import { watchRosyUpdates, offerRosyUpdate } from "./update-check.js";
 import { mountRosyAI, configureRosyAI, rosyAIButton } from "./rosy-ai.js";
@@ -280,7 +281,30 @@ function setCell(set) {
     (set.target ? `<small>obiettivo ${esc(set.target)}</small>` : "")
   );
 }
-function loadTable(x, done, past, draft) {
+async function editSet(s, exercise, entry, ordinal) {
+  const dialog = document.createElement("dialog");
+  dialog.className = "setEditor";
+  dialog.innerHTML = `<form method="dialog"><h2>Modifica serie ${ordinal}</h2><p></p><label>Peso (kg)<input name="weight" type="number" step="any" min="0" required></label><label>Ripetizioni effettive<input name="repetitions" type="number" step="1" min="0" placeholder="Non registrate"></label><div class="row"><button value="cancel" formnovalidate>Annulla</button><button class="primary" value="save">Salva</button></div><button class="removeSession" value="remove" formnovalidate>Elimina questa serie</button></form>`;
+  dialog.querySelector("p").textContent = s.items[exercise].name;
+  const weight = dialog.querySelector("[name=weight]");
+  const repetitions = dialog.querySelector("[name=repetitions]");
+  weight.value = entry.kg;
+  repetitions.value = entry.rep ?? "";
+  document.body.append(dialog);
+  const result = await new Promise(resolve => {
+    dialog.addEventListener("close", () => resolve(dialog.returnValue), {once:true});
+    try { dialog.showModal(); } catch { resolve("cancel"); }
+  });
+  const change = {kg:weight.value, rep:repetitions.value};
+  dialog.remove();
+  if (!["remove","save"].includes(result)) return;
+  if (s !== d.session) throw Error("La sessione è cambiata. Riapri l’esercizio.");
+  if (result === "remove") {
+    if (!confirm("Eliminare solo la serie " + ordinal + " di " + s.items[exercise].name + "?")) return;
+    correctSet(s, exercise, entry, {remove:true});
+  } else correctSet(s, exercise, entry, change);
+}
+function loadTable(x, done, past, draft, edit) {
   const old = past?.sets || [];
   const live = draft !== undefined;
   const count = Math.max(
@@ -293,7 +317,7 @@ function loadTable(x, done, past, draft) {
   <tbody>${Array.from({ length: count }, (_, j) => {
     const current = live && j === done.length && j < x.count;
     return `<tr ${current ? 'aria-current="step"' : ""}>
-      <th>${j + 1}${done[j] ? " ✓" : ""}</th>
+      <th>${j + 1}${done[j] ? " ✓" : ""}${edit && done[j] ? `<button type="button" class="editRecordedSet" data-i="${actions.push(() => edit(done[j], j + 1)) - 1}" aria-label="Modifica serie ${j+1}" title="Modifica o elimina serie ${j+1}">✎</button>` : ""}</th>
       <td>${setCell(old[j])}</td>
       <td>${current ? `<span id="draftKg">${numberKg(draft)}</span><small>in corso</small>` : setCell(done[j])}</td>
       <td ${current ? 'id="draftDelta"' : ""}>${delta(current ? draft : done[j]?.kg, old[j]?.kg)}</td></tr>`;
@@ -425,7 +449,7 @@ function train() {
   const adjust = (v) => (x.kg = Math.max(0, +(+$("#kg").value + v).toFixed(2)));
   const total = s.items.reduce((a, b) => a + Number(b.count), 0);
   return `<article class="sessionHead">${s.trial ? "<b>Modalità prova · non conta nei progressi</b>" : ""}<div class="row"><strong>Giorno ${esc(s.day)}${s.trainingWeek ? " · Sett. " + esc(s.trainingWeek) : ""}</strong><small id="duration"></small>${pdfTools(active(0), 0, x.page)}</div><div class="seriesProgress"><progress value="${s.log.length}" max="${total}"></progress><small>${s.log.length}/${total} serie</small></div>${exercisePicker(s, i)}${alertControl()}</article>
- <section><h2>${esc(x.name)}</h2>${progression(x)}${x.sequence ? esc(x.sequence.join(" • ")) + " rip. in sequenza" : esc(x.count) + " × " + esc(x.reps)} · ${x.rest == null ? "Recupero non cronometrato" : "Recupero " + esc(x.rest) + " s"}${x.page ? " · PDF pag. " + esc(x.page) : ""}${x.notes ? `<details class="instructions"><summary>Note e tecnica</summary>${esc(x.notes)}</details>` : ""}${rosyAIButton("exercise",x.name)}${loadTable(x, logs(s, i), records[0], kg)}
+ <section><h2>${esc(x.name)}</h2>${progression(x)}${x.sequence ? esc(x.sequence.join(" • ")) + " rip. in sequenza" : esc(x.count) + " × " + esc(x.reps)} · ${x.rest == null ? "Recupero non cronometrato" : "Recupero " + esc(x.rest) + " s"}${x.page ? " · PDF pag. " + esc(x.page) : ""}${x.notes ? `<details class="instructions"><summary>Note e tecnica</summary>${esc(x.notes)}</details>` : ""}${rosyAIButton("exercise",x.name)}${loadTable(x, logs(s, i), records[0], kg, (entry, ordinal) => editSet(s, i, entry, ordinal))}
  <p>Serie completate ${n}/${esc(x.count)}</p><label for="kg">Carico in kg ${x.kg == null ? "(proposta)" : ""}</label>
  <div class="row">${btn("−", () => adjust(-step))}<input style="width:45%" id="kg" type=number min=0 step=any value="${esc(kg)}">${btn("+", () => adjust(step))}</div>
  Passo ${[1, 2.5, 5].map((a) => btn(numberKg(a), () => (d.steps[x.name] = a), step === a ? "on" : "")).join("")}

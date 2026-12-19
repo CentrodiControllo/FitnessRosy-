@@ -1,0 +1,38 @@
+name: Publish set corrections
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-set-corrections.yml']
+permissions:
+  contents: write
+concurrency:
+  group: publish-set-corrections
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: node --test tests/*.test.js && node rosy-ai-test.mjs && node update-check-test.mjs
+      - run: npm run build
+      - name: Publish after tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch origin main gh-pages
+          test "$(git rev-parse origin/main)" = "$GITHUB_SHA"
+          test "$(git rev-parse origin/gh-pages)" = "451037f90a181a58d5df7eb76c6c241af58338c3"
+          git worktree add --detach /tmp/fitness-live origin/gh-pages
+          rsync -a --delete --exclude=.git --exclude=CNAME --exclude=.nojekyll dist/ /tmp/fitness-live/
+          cd /tmp/fitness-live
+          touch .nojekyll
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Publish daily workout duration"
+          git push origin HEAD:gh-pages

@@ -31,3 +31,6 @@ L’aggiornamento viene controllato all’avvio, al ritorno in primo piano e onl
 
 ## Durata giornaliera della sessione (19 dicembre 2026)
 Il timer Durata oggi conta dalla prima apertura della sessione nel giorno (continua se riaperta nello stesso giorno; riparte da zero se ripresa in un giorno diverso). Serie, carichi, identità della sessione e timer recupero restano invariati. Lo storico somma gli intervalli giornalieri fino all’ultima serie o conclusione; per sedute su più giorni è indicato un valore approssimativo, soprattutto per le sedute precedenti alla modifica. Le notifiche di recupero non cambiano.
+
+## Correzione delle serie registrate (19 dicembre 2026)
+Durante una sessione, premi la matita accanto al numero di una serie completata: puoi modificare peso e ripetizioni (anche lasciando le ripetizioni non registrate) oppure eliminare solo quella serie dopo conferma. Le altre serie, i carichi, la durata e il recupero di altre serie non cambiano. Se elimini l’ultima serie registrata, il suo recupero viene annullato. Il comando Annulla ultima serie resta invariato. Le sessioni già concluse non sono modificate. Se due dispositivi correggono contemporaneamente la stessa serie in modi incompatibili, si applica la gestione dei conflitti esistente.
