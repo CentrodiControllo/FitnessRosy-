@@ -1,3 +1,4 @@
+import { monthKey, historyKey, selectHistory, totals, monthFrequency, peak, historicalRecords, sessionComparison, exerciseSeries } from "./history-stats.js";
 import { correctSet } from "./set-correction.js";
 import { resumeToday, todayMinutes, historyMinutes, historyEstimated } from "./duration.js";
 import { watchRosyUpdates, offerRosyUpdate } from "./update-check.js";
@@ -281,10 +282,10 @@ function setCell(set) {
     (set.target ? `<small>obiettivo ${esc(set.target)}</small>` : "")
   );
 }
-async function editSet(s, exercise, entry, ordinal) {
+async function editSet(s, exercise, entry, ordinal, historical = false) {
   const dialog = document.createElement("dialog");
   dialog.className = "setEditor";
-  dialog.innerHTML = `<form method="dialog"><h2>Modifica serie ${ordinal}</h2><p></p><label>Peso (kg)<input name="weight" type="number" step="any" min="0" required></label><label>Ripetizioni effettive<input name="repetitions" type="number" step="1" min="0" placeholder="Non registrate"></label><div class="row"><button value="cancel" formnovalidate>Annulla</button><button class="primary" value="save">Salva</button></div><button class="removeSession" value="remove" formnovalidate>Elimina questa serie</button></form>`;
+  dialog.innerHTML = `<form method="dialog"><h2>Modifica serie ${ordinal}</h2><p></p><label>Peso (kg)<input name="weight" type="number" step="any" min="0" required></label><label>Ripetizioni effettive<input name="repetitions" type="number" step="1" min="0" placeholder="Non registrate"></label><div class="row"><button value="cancel" formnovalidate>Annulla</button><button class="primary" value="save">Salva</button></div>${historical ? "" : '<button class="removeSession" value="remove" formnovalidate>Elimina questa serie</button>'}</form>`;
   dialog.querySelector("p").textContent = s.items[exercise].name;
   const weight = dialog.querySelector("[name=weight]");
   const repetitions = dialog.querySelector("[name=repetitions]");
@@ -298,7 +299,8 @@ async function editSet(s, exercise, entry, ordinal) {
   const change = {kg:weight.value, rep:repetitions.value};
   dialog.remove();
   if (!["remove","save"].includes(result)) return;
-  if (s !== d.session) throw Error("La sessione è cambiata. Riapri l’esercizio.");
+  if (historical ? !d.history.includes(s) : s !== d.session) throw Error("La sessione è cambiata. Riapri l’esercizio.");
+  if (historical && result === "remove") return;
   if (result === "remove") {
     if (!confirm("Eliminare solo la serie " + ordinal + " di " + s.items[exercise].name + "?")) return;
     correctSet(s, exercise, entry, {remove:true});
@@ -317,7 +319,7 @@ function loadTable(x, done, past, draft, edit) {
   <tbody>${Array.from({ length: count }, (_, j) => {
     const current = live && j === done.length && j < x.count;
     return `<tr ${current ? 'aria-current="step"' : ""}>
-      <th>${j + 1}${done[j] ? " ✓" : ""}${edit && done[j] ? `<button type="button" class="editRecordedSet" data-i="${actions.push(() => edit(done[j], j + 1)) - 1}" aria-label="Modifica serie ${j+1}" title="Modifica o elimina serie ${j+1}">✎</button>` : ""}</th>
+      <th>${j + 1}${done[j] ? " ✓" : ""}${edit && done[j] ? `<button type="button" class="editRecordedSet" data-i="${actions.push(() => edit(done[j], j + 1)) - 1}" aria-label="Modifica serie ${j+1}" title="Modifica serie ${j+1}">✎</button>` : ""}</th>
       <td>${setCell(old[j])}</td>
       <td>${current ? `<span id="draftKg">${numberKg(draft)}</span><small>in corso</small>` : setCell(done[j])}</td>
       <td ${current ? 'id="draftDelta"' : ""}>${delta(current ? draft : done[j]?.kg, old[j]?.kg)}</td></tr>`;
@@ -356,85 +358,84 @@ function workoutRecap(s) {
     justFinished = null;
   })}</section>`;
 }
-document.addEventListener(
-  "toggle",
-  ({ target }) => {
-    if (
-      !target.matches?.("details[data-session]") ||
-      !target.open ||
-      target.querySelector(".loads")
-    )
-      return;
-    const index = Number(target.dataset.session);
-    const h = d.history[index];
-    if (!h) return;
-    const past = d.history.slice(0, index);
-    target.insertAdjacentHTML(
-      "beforeend",
-      h.items
-        .map((x, i) => {
-          const records = priorLoads(past, h, i);
-          const sets = logs(h, i);
-          return `<h4>${esc(x.name)}</h4>${loadTable(x, sets, records[0])}${chart([{ finish: h.finish, sets }, ...records.slice(0, 5)])}`;
-        })
-        .join(""),
-    );
-  },
-  true,
-);
-function trainingHistory() {
-  if (!d.history.length) return "";
-  const entries = d.history
-    .slice()
-    .reverse()
-    .map((h, position) => {
-      const stamp =
-        date(h.finish) + " · " + new Date(h.finish).toLocaleTimeString("it-IT");
-      const repeat = () => {
-        if (d.session) throw Error("Hai già una sessione in corso.");
-        const items = structuredClone(h.items);
-        for (const x of items) {
-          delete x.kg;
-          delete x.rep;
-        }
-        d.session = {
-          id: crypto.randomUUID(),
-          day: h.day,
-          trainingWeek: applyWeek(items),
-          items,
-          start: now(),
-          version: h.version,
-          log: [],
-          end: 0,
-          trial: !!$("#trial")?.checked,
-        };
-        focus = 0;
-        go(1);
-      };
-      return `<div class="historyEntry"><h3>Giorno ${esc(h.day)} · ${stamp}</h3>
-      <small>${h.log.length} serie · ${historyEstimated(h) ? "circa " : ""}${historyMinutes(h)} min</small>
-      <details data-session="${d.history.length - 1 - position}"><summary>Vedi esercizi e carichi</summary></details>
-      ${h.version === active(0)?.id ? btn("Ripeti allenamento", repeat, "on") : ""}
-      ${btn(
-        "Elimina sessione",
-        () => {
-          if (
-            confirm(
-              "Eliminare il Giorno " +
-                h.day +
-                " del " +
-                stamp +
-                "? Verranno rimossi i carichi di questa sessione e aggiornati i progressi. La scheda resterà disponibile.",
-            )
-          ) {
-            d.history.splice(d.history.indexOf(h), 1);
-          }
-        },
-        "removeSession",
-      )}</div>`;
-    });
-  return `<section id="trainingHistory"><h2>Allenamenti completati</h2><small>Ripeti avvia una nuova sessione e conserva la precedente. Per togliere una prova dal conteggio, eliminala.</small>${entries[0]}${entries.length > 1 ? `<details><summary>Altre sessioni (${entries.length - 1})</summary>${entries.slice(1).join("")}</details>` : ""}</section>`;
+
+const historyUI = {month:null,day:"",trainingWeek:"",open:new Set(),exercises:new Set(),edit:new Set(),ranges:new Map()};
+const historyDate = h => date(h.finish)+" · "+new Date(h.finish).toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"});
+const monthName=k=>k?new Date(Number(k.slice(0,4)),Number(k.slice(5))-1,1).toLocaleDateString("it-IT",{month:"long",year:"numeric"}):"Tutti i mesi";
+const durationLabel=m=>m>=60?Math.floor(m/60)+" h "+m%60+" min":m+" min";
+const exKey=(h,i)=>historyKey(h)+"#"+i;
+function historySelect(name,label,options,selected){
+ return `<label>${label}<select data-history-filter="${name}">${options.map(([v,l])=>`<option value="${esc(v)}"${v===selected?" selected":""}>${esc(l)}</option>`).join("")}</select></label>`;
 }
+function historyOverview(list,month){
+ const t=totals(list), bins=monthFrequency(list,month), max=Math.max(1,...bins.map(b=>b.count));
+ return `<div class="historyKpis"><div><small>Sedute</small><b>${t.count}</b></div><div><small>Tempo totale</small><b>${durationLabel(t.minutes)}</b></div><div><small>Media</small><b>${t.average} min</b></div><div><small>Serie</small><b>${t.sets}</b></div></div>${bins.length?`<div class="historyGraph"><h3>${month?"Frequenza per settimana":"Frequenza · ultimi 6 mesi con sedute"}</h3><div class="historyBars" role="img" aria-label="Numero di allenamenti per periodo">${bins.map(b=>`<div><b>${b.count}</b><span style="height:${Math.max(2,b.count/max*66)}px"></span><small>${esc(month?b.label:b.label.slice(5)+"/"+b.label.slice(2,4))}</small></div>`).join("")}</div></div>`:""}`;
+}
+function exerciseGraph(h,i){
+ const k=exKey(h,i),range=historyUI.ranges.get(k)||"6",stats=exerciseSeries(d.history,h,i,range),p=stats.points;
+ if(!p.length)return "<small>Nessun carico registrato.</small>";
+ const min=Math.min(...p.map(v=>v.peak)),max=Math.max(...p.map(v=>v.peak)),span=Math.max(1,max-min);
+ const coords=p.map((v,j)=>[p.length===1?160:18+j*284/(p.length-1),90-(v.peak-min)/span*68]);
+ const deltaText=stats.delta===null?"—":(stats.delta>0?"+":"")+numberKg(stats.delta)+" kg";
+ return `<div class="historyGraph"><h4>Andamento carico massimo</h4><div class="historyKpis compact"><div><small>Carico max</small><b>${numberKg(stats.last)} kg</b></div><div><small>Record fino a qui</small><b>${numberKg(stats.record)} kg</b></div><div><small>Variazione periodo</small><b>${deltaText}</b></div></div>
+ <div class="historyRanges" role="group" aria-label="Periodo grafico">${[["3","3 sedute"],["6","6 sedute"],["all","Tutte"]].map(([v,l])=>`<button type="button" class="${range===v?"on":""}" aria-pressed="${range===v}" data-i="${actions.push(()=>historyUI.ranges.set(k,v))-1}">${l}</button>`).join("")}</div>
+ <svg class="historyLine" viewBox="0 0 320 110" role="img" aria-label="Carico massimo da ${esc(date(p[0].finish))} a ${esc(date(p.at(-1).finish))}"><path d="M18 90 H302 M18 22 H302" class="historyGridline"/>${p.length>1?`<polyline points="${coords.map(c=>c.join(",")).join(" ")}"/>`:""}${coords.map((c,j)=>`<circle cx="${c[0]}" cy="${c[1]}" r="3.5"><title>${esc(date(p[j].finish))}: ${numberKg(p[j].peak)} kg</title></circle>`).join("")}</svg>
+ <div class="historyAxis"><small>${esc(date(p[0].finish))} · ${numberKg(p[0].peak)} kg</small><small>${p.length>1?esc(date(p.at(-1).finish))+" · "+numberKg(p.at(-1).peak)+" kg":""}</small></div>
+ <details><summary>Valori del grafico</summary>${p.map(v=>`<small>${esc(date(v.finish))} · ${numberKg(v.peak)} kg</small>`).join("")}</details></div>`;
+}
+function historyExerciseBody(h,i){
+ const x=h.items[i],sets=logs(h,i),records=historicalRecords(d.history,h,i);
+ return `<div class="historyExerciseBody">${loadTable(x,sets,records[0],undefined,historyUI.edit.has(historyKey(h))?(entry,ordinal)=>editSet(h,i,entry,ordinal,true):undefined)}${exerciseGraph(h,i)}</div>`;
+}
+function historyExercises(h){
+ return h.items.map((x,i)=>{
+ const k=exKey(h,i),opened=historyUI.exercises.has(k),sets=logs(h,i),p=peak(sets);
+ return `<details class="historyExercise" data-history-exercise="${i}" data-history-key="${esc(historyKey(h))}" ${opened?"open":""}><summary><span><b>${esc(x.name)}</b><small>${sets.length} serie · Obiettivo ${esc(x.reps||"—")} · ${p===null?"—":numberKg(p)+" kg max"}</small></span></summary>${opened?historyExerciseBody(h,i):""}</details>`;
+ }).join("");
+}
+function historyRepeat(h){
+ if(d.session)throw Error("Hai già una sessione in corso.");
+ const items=structuredClone(h.items);
+ for(const x of items){delete x.kg;delete x.rep;}
+ d.session={id:crypto.randomUUID(),day:h.day,trainingWeek:applyWeek(items),items,start:now(),version:h.version,log:[],end:0,trial:!!$("#trial")?.checked};
+ focus=0;go(1);
+}
+function historyBody(h){
+ const k=historyKey(h),editingHistory=historyUI.edit.has(k),counts=sessionComparison(d.history,h);
+ const modify=()=>{if(editingHistory)historyUI.edit.delete(k);else historyUI.edit.add(k);};
+ const remove=()=>{if(confirm("Eliminare definitivamente il Giorno "+h.day+" del "+historyDate(h)+"? I carichi e i progressi di questa seduta verranno rimossi.")){const pos=d.history.indexOf(h);if(pos!==-1)d.history.splice(pos,1);historyUI.open.delete(k);historyUI.edit.delete(k);}};
+ const action=(label,sign,fn,cls="")=>`<button type="button" class="historyAction ${cls}" data-i="${actions.push(fn)-1}"><span aria-hidden="true">${sign}</span>${label}</button>`;
+ return `<div class="historyBody"><div class="historyActions">${action(editingHistory?"Fine modifica":"Modifica","✎",modify)}${h.version===active(0)?.id?action("Ripeti","↻",()=>historyRepeat(h)):""}${action("Elimina","🗑",remove,"dangerAction")}</div>${editingHistory?"<small class='historyHint'>Apri un esercizio e usa la matita per correggere peso e ripetizioni. Non cambia il numero di serie.</small>":""}<div class="historyComparison"><small>Confronto carico massimo vs seduta precedente</small><div class="historyKpis compact"><div><b class="gain">${counts.up}</b><small>Aumentati</small></div><div><b>${counts.same}</b><small>Invariati</small></div><div><b class="drop">${counts.down}</b><small>Ridotti</small></div></div>${counts.unknown?`<small>${counts.unknown} senza confronto</small>`:""}</div><div class="historyExercises">${historyExercises(h)}</div></div>`;
+}
+function trainingHistory(){
+ if(!d.history.length)return "";
+ const months=[...new Set(d.history.map(h=>monthKey(h.finish)).filter(Boolean))].sort().reverse();
+ if(historyUI.month===null||(historyUI.month&&!months.includes(historyUI.month)))historyUI.month=months.includes(monthKey(now()))?monthKey(now()):months[0]||"";
+ const days=[...new Set(d.history.map(h=>String(h.day)))].sort((a,b)=>Number(a)-Number(b));
+ const weeks=[...new Set(d.history.map(h=>String(h.trainingWeek||"")).filter(Boolean))].sort((a,b)=>Number(a)-Number(b));
+ const list=selectHistory(d.history,historyUI);
+ return `<section id="trainingHistory"><h2>Allenamenti completati</h2><div class="historyFilters">${historySelect("month","Mese",[["","Tutti"],...months.map(k=>[k,monthName(k)])],historyUI.month)}${historySelect("day","Giorno",[["","Tutti"],...days.map(k=>[k,"Giorno "+k])],historyUI.day)}${historySelect("trainingWeek","Settimana scheda",[["","Tutte"],...weeks.map(k=>[k,"Sett. "+k])],historyUI.trainingWeek)}</div>${historyOverview(list,historyUI.month)}<div class="historyList">${list.map(h=>{const k=historyKey(h),opened=historyUI.open.has(k);return `<details class="historyEntry historyCard" data-history-session="${esc(k)}" ${opened?"open":""}><summary><span class="historyDumbbell">${icon(Dumbbell)}</span><span class="historySummary"><b>Giorno ${esc(h.day)}</b><small>${esc(historyDate(h))}${h.trainingWeek?" · Sett. "+esc(h.trainingWeek):""}</small><small>${h.items.length} esercizi · ${h.log.length} serie · ${historyEstimated(h)?"circa ":""}${historyMinutes(h)} min</small></span></summary>${opened?historyBody(h):""}</details>`;}).join("")||"<p>Nessun allenamento per questi filtri.</p>"}</div></section>`;
+}
+document.addEventListener("toggle",({target})=>{
+ if(!target.isConnected||!target.matches)return;
+ if(target.matches("details[data-history-session]")){
+   const k=target.dataset.historySession,h=d.history.find(s=>historyKey(s)===k);
+   if(target.open){historyUI.open.add(k);if(h&&!target.querySelector(".historyBody"))target.insertAdjacentHTML("beforeend",historyBody(h));}
+   else historyUI.open.delete(k);
+ }
+ if(target.matches("details[data-history-exercise]")){
+   const h=d.history.find(s=>historyKey(s)===target.dataset.historyKey),i=Number(target.dataset.historyExercise);
+   if(!h?.items[i])return;
+   const k=exKey(h,i);
+   if(target.open){historyUI.exercises.add(k);if(!target.querySelector(".historyExerciseBody"))target.insertAdjacentHTML("beforeend",historyExerciseBody(h,i));}
+   else historyUI.exercises.delete(k);
+ }
+},true);
+document.addEventListener("change",({target})=>{
+ const k=target.dataset?.historyFilter;
+ if(["month","day","trainingWeek"].includes(k)){historyUI[k]=target.value;render();}
+});
+
 function train() {
   const s = d.session;
   if (!s)

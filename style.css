@@ -1046,3 +1046,50 @@ nav { padding-bottom:calc(8px + env(safe-area-inset-bottom, 0px)); }
 .setEditor {width:min(92vw,440px);max-height:85dvh;overflow:auto;background:#0c2343;color:#f5faff;border:1px solid #85c9f8;border-radius:20px;padding:20px;}
 .setEditor::backdrop {background:#020b1dc9;backdrop-filter:blur(4px);}
 .setEditor .removeSession {display:block;margin-top:12px;width:100%;color:#ffd3d3;}
+
+/* Compact workout history: normal page scroll; no nested scrolling. */
+#trainingHistory {padding:14px;--history-accent:#c89aff;}
+#trainingHistory h2 {margin-top:0;font-size:1.28rem;}
+.historyFilters {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:12px 0;}
+.historyFilters label {font-size:11px;min-width:0;}
+.historyFilters select {font-size:12px;padding:8px 3px;min-width:0;width:100%;margin:3px 0 0;}
+.historyKpis {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:9px 0;}
+.historyKpis.compact {grid-template-columns:repeat(3,minmax(0,1fr));}
+.historyKpis>div {background:#080b2355;border:1px solid #ffffff16;padding:8px 5px;border-radius:12px;text-align:center;min-width:0;}
+.historyKpis b {display:block;font-size:16px;line-height:1.25;overflow-wrap:anywhere;}
+.historyKpis small {font-size:10px;line-height:1.2;}
+.historyGraph {margin:12px 0;padding:10px;border:1px solid #ffffff1b;border-radius:12px;background:#070a1d3b;}
+.historyGraph h3,.historyGraph h4 {font-size:14px;margin:0 0 7px;}
+.historyBars {display:flex;align-items:flex-end;justify-content:space-around;gap:4px;}
+.historyBars>div {flex:1;min-width:0;display:flex;align-items:center;flex-direction:column;justify-content:flex-end;gap:3px;}
+.historyBars b {font-size:12px;}
+.historyBars span {background:linear-gradient(0deg,#ffffff22,var(--history-accent));width:min(28px,80%);border-radius:5px 5px 2px 2px;}
+.historyBars small {font-size:10px;white-space:nowrap;}
+#trainingHistory .historyCard {padding:0;margin:8px 0;background:#ffffff06;border:1px solid #ffffff23;border-radius:14px;overflow:hidden;}
+.historyCard>summary {list-style:none;display:flex;align-items:center;gap:9px;padding:12px 9px;cursor:pointer;}
+.historyCard>summary::-webkit-details-marker,.historyExercise>summary::-webkit-details-marker {display:none;}
+.historyCard>summary:after,.historyExercise>summary:after {content:"›";font-size:22px;line-height:1;margin-left:auto;transform:rotate(90deg);color:var(--history-accent);}
+.historyCard[open]>summary:after,.historyExercise[open]>summary:after {transform:rotate(-90deg);}
+.historyDumbbell {width:34px;height:34px;flex:none;display:grid;place-items:center;background:#ffffff10;border-radius:10px;color:var(--history-accent);}
+.historyDumbbell svg {width:20px;height:20px;}
+.historySummary {min-width:0;flex:1;}
+.historySummary b {font-size:15px;}
+.historySummary small {font-size:11px;line-height:1.4;}
+.historyBody {padding:0 9px 10px;border-top:1px solid #ffffff17;}
+.historyActions {display:flex;gap:6px;flex-wrap:wrap;margin:7px 0;}
+#trainingHistory .historyAction {display:inline-flex;align-items:center;gap:5px;flex:none;width:auto;margin:0;min-height:36px;font-size:12px;padding:5px 9px;border-radius:9px;background:#ffffff09;box-shadow:none;}
+#trainingHistory .dangerAction {color:#ffd0d0;border-color:#e6878766;margin-left:auto;}
+.historyHint,.historyComparison>small {font-size:11px;}
+.historyComparison .gain{color:#5dffac}.historyComparison .drop{color:#ffcb86}
+.historyExercise {margin:6px 0;border:1px solid #ffffff20;border-radius:10px;background:#ffffff05;}
+.historyExercise>summary {list-style:none;display:flex;align-items:center;padding:9px 7px;cursor:pointer;gap:6px;}
+.historyExercise>summary b {font-size:13px;}.historyExercise>summary small {font-size:11px;}
+.historyExerciseBody {padding:0 5px 5px;}
+.historyRanges {display:flex;gap:4px;margin:6px 0;}
+#trainingHistory .historyRanges button {font-size:11px;flex:1;width:auto;min-width:0;padding:6px 2px;margin:0;}
+.historyLine {display:block;width:100%;height:auto;color:var(--history-accent);overflow:visible;}
+.historyLine .historyGridline {fill:none;stroke:#ffffff25;stroke-width:1;}
+.historyLine polyline {fill:none;stroke:currentColor;stroke-width:2.5;stroke-linejoin:round;}
+.historyLine circle {fill:currentColor;stroke:#111a2b;stroke-width:1;}
+.historyAxis {display:flex;justify-content:space-between;gap:8px;}.historyAxis small {font-size:10px;}
+@media (min-width:600px){.historyKpis:not(.compact){grid-template-columns:repeat(4,minmax(0,1fr));}}

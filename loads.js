@@ -1,11 +1,11 @@
 // Match the same occurrence when a movement appears twice in one workout.
-export function priorLoads(history, session, index) {
+export function priorLoads(history, session, index, limit = 6) {
   const name = session.items[index].name;
   const occurrence = session.items
     .slice(0, index)
     .filter((x) => x.name === name).length;
   const records = [];
-  for (let k = history.length - 1; k >= 0 && records.length < 6; k--) {
+  for (let k = history.length - 1; k >= 0 && records.length < limit; k--) {
     const past = history[k];
     if (past.day !== session.day) continue;
     let seen = 0;
