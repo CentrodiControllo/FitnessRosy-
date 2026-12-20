@@ -70,6 +70,19 @@ d.history=[testWorkout(10,20,'prior',20),...Array.from({length:12},(_,i)=>testWo
             page.locator("[data-progress=month]").select_option("2026-12")
             expect(page.locator("#workoutProgress .historyKpis").first).to_contain_text("12")
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth+1"), "horizontal page overflow"
+            page.locator("#library>summary").click()
+            page.evaluate("""() => {
+              document.querySelector('#library').insertAdjacentHTML('beforeend',
+                '<div class="libraryExercise"><b>Rematore con manubri su panca inclinata a presa neutra alternata</b><button type="button" data-rosy-ai="exercise">Spiegazione IA</button></div>');
+            }""")
+            row=page.locator("#library .libraryExercise").last
+            for width in [320,360,740]:
+                page.set_viewport_size({"width":width,"height":740})
+                name=row.locator("b").bounding_box()
+                button=row.locator("button").bounding_box()
+                assert name["x"]+name["width"]<=button["x"]+1, "button must remain to the right"
+                assert abs((name["y"]+name["height"]/2)-(button["y"]+button["height"]/2))<=2, "button moved below the name"
+                assert button["x"]+button["width"]<=width, "button clipped"
             assert not errors, errors
             print("Monthly diary and single exercise charts: UI smoke passed")
             browser.close()

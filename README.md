@@ -42,3 +42,5 @@ In Allenamento → Allenamenti completati, filtra per mese, giorno della scheda 
 - Allenamenti raggruppati per mese: il primo mese si apre automaticamente, gli altri sono richiudibili. Prime 5 sedute visibili, altre 5 alla volta; filtri invariati. Totali comprendono anche le sedute non mostrate.
 - Grafico del carico massimo visibile all'apertura dell'esercizio, con asse kg, date, carichi, record e variazione; prima registrazione mostrata senza inventare confronti. Grafici con più punti scorrono orizzontalmente.
 - Progressi: frequenza e durata media negli ultimi sei mesi dal mese scelto, confronto con il mese precedente; selettore per esercizio, giorno e occorrenza, tabella ultime serie. Biblioteca IA e check personali conservati. Dati e sincronizzazione invariati.
+
+- Biblioteca esercizi: pulsanti Spiegazione IA sempre a destra, nome a capo anche su schermi stretti.
