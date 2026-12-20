@@ -1,4 +1,4 @@
-const key='rosy-1797675960317'
+const key='rosy-1797748762900'
 self.onnotificationclick=e=>{
   if(e.notification.tag!=="rosy-rest")return;
   e.notification.close();
@@ -10,6 +10,6 @@ self.onnotificationclick=e=>{
   })());
 }
 self.onmessage=e=>{if(e.data==="activate-rosy")e.waitUntil(self.skipWaiting())}
-self.oninstall=e=>e.waitUntil(caches.open(key).then(c=>c.addAll(['./',...["./192.png","./512.png","./aggiorna.html","./app.webmanifest","./index.html","./ita.traineddata.gz","./licenses.txt","./ocr-core.js","./ocr.js","./weights-180.png","./weights-192.png","./weights-48.png","./weights-512.png","./weights-maskable.png","./assets/archive-Bztvksnq.js","./assets/cloud-8G05zcGL.js","./assets/fit-0-ZmXz0YSE.webp","./assets/fit-1-CBjawlsg.webp","./assets/fit-2-DnvM9pN7.webp","./assets/fit-3-fze0C5GG.webp","./assets/index-CGJhmVNg.js","./assets/index-CwwbaO4N.css","./assets/index-QA6ippi6.js","./assets/pdf-B75MOh95.js","./assets/pdf.worker.min-iDqQPrd3.mjs"]].map(path=>new Request(new URL(path,self.registration.scope),{cache:"reload"})))))
+self.oninstall=e=>e.waitUntil(caches.open(key).then(c=>c.addAll(['./',...["./192.png","./512.png","./aggiorna.html","./app.webmanifest","./index.html","./ita.traineddata.gz","./licenses.txt","./ocr-core.js","./ocr.js","./weights-180.png","./weights-192.png","./weights-48.png","./weights-512.png","./weights-maskable.png","./assets/archive-3G-W3YFL.js","./assets/cloud-Dfq05lOy.js","./assets/fit-0-ZmXz0YSE.webp","./assets/fit-1-CBjawlsg.webp","./assets/fit-2-DnvM9pN7.webp","./assets/fit-3-fze0C5GG.webp","./assets/index-ByhncF52.js","./assets/index-CGJhmVNg.js","./assets/index-Cg86SnJp.css","./assets/pdf-B75MOh95.js","./assets/pdf.worker.min-iDqQPrd3.mjs"]].map(path=>new Request(new URL(path,self.registration.scope),{cache:"reload"})))))
 self.onactivate=e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('rosy-')&&k!==key).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))
 self.onfetch=e=>{if(e.request.url.startsWith(self.registration.scope))e.respondWith(caches.open(key).then(async c=>await c.match(e.request,{ignoreVary:true})||fetch(e.request)))}
