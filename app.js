@@ -1,4 +1,4 @@
-import { monthKey, historyKey, selectHistory, totals, monthFrequency, peak, historicalRecords, sessionComparison, exerciseSeries } from "./history-stats.js";
+import { monthKey, historyKey, selectHistory, totals, monthFrequency, peak, historicalRecords, sessionComparison, exerciseSeries, groupHistory, monthlyProgress, exerciseChoices } from "./history-stats.js";
 import { correctSet } from "./set-correction.js";
 import { resumeToday, todayMinutes, historyMinutes, historyEstimated } from "./duration.js";
 import { watchRosyUpdates, offerRosyUpdate } from "./update-check.js";
@@ -257,15 +257,10 @@ function previous(name) {
     );
 }
 function summary(name, day) {
-  return previous(name)
-    .filter((r) => day == null || r.s.day === day)
-    .slice(0, 3)
-    .map(
-      ({ s, x, sets }) =>
-        `<small>${date(s.finish)} · ${sets.some((l) => l.target) ? "Obiettivi " + sets.map((l) => esc(l.target ?? x.reps)).join(" / ") : esc(x.count) + " × " + esc(x.reps)} · ${sets.map((l) => esc(l.kg) + " kg" + (l.rep ? " × " + esc(l.rep) : "")).join(", ")}</small>`,
-    )
-    .join("");
+ const rows=previous(name).filter(r=>day==null||r.s.day===day).slice(0,3);
+ return rows.map(({s,x,sets})=>`<div class="historyGraph"><h4>${esc(date(s.finish))} · Giorno ${esc(s.day)}</h4><div class="loads"><table><thead><tr><th>Serie</th><th>Peso (kg)</th><th>Ripetizioni</th></tr></thead><tbody>${sets.map((l,i)=>`<tr><th>${i+1}</th><td>${numberKg(l.kg)}</td><td>${esc(l.rep??"—")}</td></tr>`).join("")}</tbody></table></div></div>`).join("");
 }
+
 const numberKg = (n) =>
   Number.isFinite(n)
     ? n.toLocaleString("it-IT", { maximumFractionDigits: 2 })
@@ -326,16 +321,8 @@ function loadTable(x, done, past, draft, edit) {
   }).join("")}</tbody></table></div>`;
 }
 function chart(records) {
-  if (!records.length) return "";
-  const points = records
-    .slice()
-    .reverse()
-    .map((r) => ({
-      day: date(r.finish),
-      peak: Math.max(...r.sets.map((l) => l.kg)),
-    }));
-  const max = Math.max(1, ...points.map((p) => p.peak));
-  return `<details class="loadChart"><summary>Andamento · carico massimo</summary>${points.map((p) => `<div><small>${p.day}</small><progress max="${max}" value="${p.peak}"></progress><b>${numberKg(p.peak)} kg</b></div>`).join("")}</details>`;
+ const points=records.slice().reverse().map(r=>({finish:r.finish,peak:peak(r.sets)})).filter(r=>r.peak!==null);
+ return points.length?`<div class="historyGraph exerciseTrend"><h3>Carico massimo · sedute precedenti</h3>${graphPlot(points)}</div>`:"";
 }
 let justFinished;
 function workoutRecap(s) {
@@ -349,7 +336,7 @@ function workoutRecap(s) {
         if (diff !== null)
           counts[diff > 0 ? "up" : diff < 0 ? "down" : "same"]++;
       });
-      return `<details><summary>${esc(x.name)} · ${numberKg(Math.max(...done.map((l) => l.kg)))} kg max</summary>${loadTable(x, done, past)}</details>`;
+      return `<details><summary>${esc(x.name)} · ${numberKg(Math.max(...done.map((l) => l.kg)))} kg max</summary>${exerciseGraph(s,i)}${loadTable(x, done, past)}</details>`;
     })
     .join("");
   return `<section class="workoutRecap"><h2>Allenamento completato</h2><small>Giorno ${esc(s.day)} · ${s.log.length} serie · ${date(s.finish)}</small>
@@ -359,7 +346,7 @@ function workoutRecap(s) {
   })}</section>`;
 }
 
-const historyUI = {month:null,day:"",trainingWeek:"",open:new Set(),exercises:new Set(),edit:new Set(),ranges:new Map()};
+const historyUI = {month:"",day:"",trainingWeek:"",open:new Set(),exercises:new Set(),edit:new Set(),ranges:new Map(),limits:Object.create(null),monthOpen:new Map()};
 const historyDate = h => date(h.finish)+" · "+new Date(h.finish).toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"});
 const monthName=k=>k?new Date(Number(k.slice(0,4)),Number(k.slice(5))-1,1).toLocaleDateString("it-IT",{month:"long",year:"numeric"}):"Tutti i mesi";
 const durationLabel=m=>m>=60?Math.floor(m/60)+" h "+m%60+" min":m+" min";
@@ -371,26 +358,33 @@ function historyOverview(list,month){
  const t=totals(list), bins=monthFrequency(list,month), max=Math.max(1,...bins.map(b=>b.count));
  return `<div class="historyKpis"><div><small>Sedute</small><b>${t.count}</b></div><div><small>Tempo totale</small><b>${durationLabel(t.minutes)}</b></div><div><small>Media</small><b>${t.average} min</b></div><div><small>Serie</small><b>${t.sets}</b></div></div>${bins.length?`<div class="historyGraph"><h3>${month?"Frequenza per settimana":"Frequenza · ultimi 6 mesi con sedute"}</h3><div class="historyBars" role="img" aria-label="Numero di allenamenti per periodo">${bins.map(b=>`<div><b>${b.count}</b><span style="height:${Math.max(2,b.count/max*66)}px"></span><small>${esc(month?b.label:b.label.slice(5)+"/"+b.label.slice(2,4))}</small></div>`).join("")}</div></div>`:""}`;
 }
-function exerciseGraph(h,i){
- const k=exKey(h,i),range=historyUI.ranges.get(k)||"6",stats=exerciseSeries(d.history,h,i,range),p=stats.points;
- if(!p.length)return "<small>Nessun carico registrato.</small>";
- const min=Math.min(...p.map(v=>v.peak)),max=Math.max(...p.map(v=>v.peak)),span=Math.max(1,max-min);
- const coords=p.map((v,j)=>[p.length===1?160:18+j*284/(p.length-1),90-(v.peak-min)/span*68]);
- const deltaText=stats.delta===null?"—":(stats.delta>0?"+":"")+numberKg(stats.delta)+" kg";
- return `<div class="historyGraph"><h4>Andamento carico massimo</h4><div class="historyKpis compact"><div><small>Carico max</small><b>${numberKg(stats.last)} kg</b></div><div><small>Record fino a qui</small><b>${numberKg(stats.record)} kg</b></div><div><small>Variazione periodo</small><b>${deltaText}</b></div></div>
- <div class="historyRanges" role="group" aria-label="Periodo grafico">${[["3","3 sedute"],["6","6 sedute"],["all","Tutte"]].map(([v,l])=>`<button type="button" class="${range===v?"on":""}" aria-pressed="${range===v}" data-i="${actions.push(()=>historyUI.ranges.set(k,v))-1}">${l}</button>`).join("")}</div>
- <svg class="historyLine" viewBox="0 0 320 110" role="img" aria-label="Carico massimo da ${esc(date(p[0].finish))} a ${esc(date(p.at(-1).finish))}"><path d="M18 90 H302 M18 22 H302" class="historyGridline"/>${p.length>1?`<polyline points="${coords.map(c=>c.join(",")).join(" ")}"/>`:""}${coords.map((c,j)=>`<circle cx="${c[0]}" cy="${c[1]}" r="3.5"><title>${esc(date(p[j].finish))}: ${numberKg(p[j].peak)} kg</title></circle>`).join("")}</svg>
- <div class="historyAxis"><small>${esc(date(p[0].finish))} · ${numberKg(p[0].peak)} kg</small><small>${p.length>1?esc(date(p.at(-1).finish))+" · "+numberKg(p.at(-1).peak)+" kg":""}</small></div>
- <details><summary>Valori del grafico</summary>${p.map(v=>`<small>${esc(date(v.finish))} · ${numberKg(v.peak)} kg</small>`).join("")}</details></div>`;
+function graphPlot(points,label="Carico massimo"){
+ if(!points.length)return '<p class="graphEmpty">Nessun carico registrato.</p>';
+ const width=Math.max(300,points.length*76+48),left=39,right=20,top=28,bottom=151;
+ const max=Math.max(1,...points.map(p=>p.peak)),ceiling=Math.ceil(max*1.12*10)/10;
+ const coords=points.map((v,j)=>[points.length===1?(left+width-right)/2:left+22+j*(width-left-right-44)/Math.max(1,points.length-1),bottom-v.peak/ceiling*(bottom-top)]);
+ const ticks=[0,ceiling/2,ceiling];
+ return `<div class="graphScroll" tabindex="0" aria-label="Grafico scorrevole"><svg class="loadTrend" viewBox="0 0 ${width} 190" width="${width}" height="190" role="img" aria-label="${esc(label)} in kg"><text x="4" y="12" class="graphTick">kg</text>${ticks.map(v=>{const y=bottom-v/ceiling*(bottom-top);return `<line x1="${left}" y1="${y}" x2="${width-right}" y2="${y}" class="graphGrid"/><text x="${left-5}" y="${y+4}" text-anchor="end" class="graphTick">${numberKg(v)}</text>`;}).join("")}${points.length>1?`<polyline points="${coords.map(c=>c.join(",")).join(" ")}" class="graphStroke"/>`:""}${coords.map(([x,y],j)=>`<circle cx="${x}" cy="${y}" r="5" class="graphDot"><title>${esc(date(points[j].finish))}: ${numberKg(points[j].peak)} kg</title></circle><text x="${x}" y="${y-11}" text-anchor="middle" class="graphValue">${numberKg(points[j].peak)}</text><text x="${x}" y="174" text-anchor="middle" class="graphTick">${esc(new Date(points[j].finish).toLocaleDateString("it-IT",{day:"2-digit",month:"2-digit"}))}</text>`).join("")}</svg></div>`;
+}
+function exerciseGraph(h,i,key=exKey(h,i)){
+ const range=historyUI.ranges.get(key)||"6",stats=exerciseSeries(d.history,h,i,range),p=stats.points;
+ if(!p.length)return '<p class="graphEmpty">Nessun carico registrato.</p>';
+ const first=p[0].peak,deltaText=stats.delta===null?"—":(stats.delta>0?"+":"")+numberKg(stats.delta)+" kg";
+ const percentage=stats.delta!==null&&first>0?numberKg(stats.delta/first*100)+"%":"";
+ return `<div class="historyGraph exerciseTrend"><h3>Andamento carico massimo</h3><div class="historyKpis compact"><div><small>Iniziale nel periodo</small><b>${numberKg(first)} kg</b></div><div><small>Ultimo carico</small><b>${numberKg(stats.last)} kg</b></div><div><small>Variazione</small><b class="${stats.delta>0?"gain":stats.delta<0?"drop":""}">${deltaText}</b><small>${percentage}</small></div></div>
+ <div class="graphRecord"><small>Record fino a questa seduta</small><b>${numberKg(stats.record)} kg</b></div>
+ <div class="historyRanges" role="group" aria-label="Periodo grafico">${[["3","3 sedute"],["6","6 sedute"],["all","Tutte"]].map(([v,l])=>`<button type="button" class="${range===v?"on":""}" aria-pressed="${range===v}" data-i="${actions.push(()=>historyUI.ranges.set(key,v))-1}">${l}</button>`).join("")}</div>
+ ${graphPlot(p)}${p.length===1?'<p class="graphEmpty">Prima registrazione: il grafico mostrerà il confronto dalla prossima seduta dello stesso esercizio e giorno.</p>':p.length>4?'<small>Scorri il grafico verso destra per vedere le altre sedute.</small>':""}
+ <div class="graphCaption">${esc(date(p[0].finish))} – ${esc(date(p.at(-1).finish))} · ${p.length} sedute</div></div>`;
 }
 function historyExerciseBody(h,i){
  const x=h.items[i],sets=logs(h,i),records=historicalRecords(d.history,h,i);
- return `<div class="historyExerciseBody">${loadTable(x,sets,records[0],undefined,historyUI.edit.has(historyKey(h))?(entry,ordinal)=>editSet(h,i,entry,ordinal,true):undefined)}${exerciseGraph(h,i)}</div>`;
+ return `<div class="historyExerciseBody">${exerciseGraph(h,i)}<h4>Confronto serie</h4>${loadTable(x,sets,records[0],undefined,historyUI.edit.has(historyKey(h))?(entry,ordinal)=>editSet(h,i,entry,ordinal,true):undefined)}</div>`;
 }
 function historyExercises(h){
  return h.items.map((x,i)=>{
  const k=exKey(h,i),opened=historyUI.exercises.has(k),sets=logs(h,i),p=peak(sets);
- return `<details class="historyExercise" data-history-exercise="${i}" data-history-key="${esc(historyKey(h))}" ${opened?"open":""}><summary><span><b>${esc(x.name)}</b><small>${sets.length} serie · Obiettivo ${esc(x.reps||"—")} · ${p===null?"—":numberKg(p)+" kg max"}</small></span></summary>${opened?historyExerciseBody(h,i):""}</details>`;
+ return `<details class="historyExercise" data-history-exercise="${i}" data-history-key="${esc(historyKey(h))}" ${opened?"open":""}><summary><span><b>${esc(x.name)}</b><small>${sets.length} serie · Obiettivo ${esc(x.reps||"—")} · ${p===null?"—":numberKg(p)+" kg max"}</small></span></summary>${historyExerciseBody(h,i)}</details>`;
  }).join("");
 }
 function historyRepeat(h){
@@ -407,17 +401,33 @@ function historyBody(h){
  const action=(label,sign,fn,cls="")=>`<button type="button" class="historyAction ${cls}" data-i="${actions.push(fn)-1}"><span aria-hidden="true">${sign}</span>${label}</button>`;
  return `<div class="historyBody"><div class="historyActions">${action(editingHistory?"Fine modifica":"Modifica","✎",modify)}${h.version===active(0)?.id?action("Ripeti","↻",()=>historyRepeat(h)):""}${action("Elimina","🗑",remove,"dangerAction")}</div>${editingHistory?"<small class='historyHint'>Apri un esercizio e usa la matita per correggere peso e ripetizioni. Non cambia il numero di serie.</small>":""}<div class="historyComparison"><small>Confronto carico massimo vs seduta precedente</small><div class="historyKpis compact"><div><b class="gain">${counts.up}</b><small>Aumentati</small></div><div><b>${counts.same}</b><small>Invariati</small></div><div><b class="drop">${counts.down}</b><small>Ridotti</small></div></div>${counts.unknown?`<small>${counts.unknown} senza confronto</small>`:""}</div><div class="historyExercises">${historyExercises(h)}</div></div>`;
 }
+function historyCard(h){
+ const k=historyKey(h),opened=historyUI.open.has(k);
+ return `<details class="historyEntry historyCard" data-history-session="${esc(k)}" ${opened?"open":""}><summary><span class="historyDumbbell">${icon(Dumbbell)}</span><span class="historySummary"><b>Giorno ${esc(h.day)}</b><small>${esc(historyDate(h))}${h.trainingWeek?" · Sett. "+esc(h.trainingWeek):""}</small><small>${h.items.length} esercizi · ${h.log.length} serie · ${historyEstimated(h)?"circa ":""}${historyMinutes(h)} min</small></span></summary>${opened?historyBody(h):""}</details>`;
+}
 function trainingHistory(){
  if(!d.history.length)return "";
  const months=[...new Set(d.history.map(h=>monthKey(h.finish)).filter(Boolean))].sort().reverse();
- if(historyUI.month===null||(historyUI.month&&!months.includes(historyUI.month)))historyUI.month=months.includes(monthKey(now()))?monthKey(now()):months[0]||"";
  const days=[...new Set(d.history.map(h=>String(h.day)))].sort((a,b)=>Number(a)-Number(b));
  const weeks=[...new Set(d.history.map(h=>String(h.trainingWeek||"")).filter(Boolean))].sort((a,b)=>Number(a)-Number(b));
- const list=selectHistory(d.history,historyUI);
- return `<section id="trainingHistory"><h2>Allenamenti completati</h2><div class="historyFilters">${historySelect("month","Mese",[["","Tutti"],...months.map(k=>[k,monthName(k)])],historyUI.month)}${historySelect("day","Giorno",[["","Tutti"],...days.map(k=>[k,"Giorno "+k])],historyUI.day)}${historySelect("trainingWeek","Settimana scheda",[["","Tutte"],...weeks.map(k=>[k,"Sett. "+k])],historyUI.trainingWeek)}</div>${historyOverview(list,historyUI.month)}<div class="historyList">${list.map(h=>{const k=historyKey(h),opened=historyUI.open.has(k);return `<details class="historyEntry historyCard" data-history-session="${esc(k)}" ${opened?"open":""}><summary><span class="historyDumbbell">${icon(Dumbbell)}</span><span class="historySummary"><b>Giorno ${esc(h.day)}</b><small>${esc(historyDate(h))}${h.trainingWeek?" · Sett. "+esc(h.trainingWeek):""}</small><small>${h.items.length} esercizi · ${h.log.length} serie · ${historyEstimated(h)?"circa ":""}${historyMinutes(h)} min</small></span></summary>${opened?historyBody(h):""}</details>`;}).join("")||"<p>Nessun allenamento per questi filtri.</p>"}</div></section>`;
+ const list=selectHistory(d.history,historyUI),groups=groupHistory(list,historyUI.limits);
+ const cards=groups.map((g,i)=>{
+  const open=historyUI.monthOpen.has(g.key)?historyUI.monthOpen.get(g.key):i===0;
+  return `<details class="historyMonth" data-history-month="${esc(g.key)}" ${open?"open":""}><summary><b>${esc(g.key==="unknown"?"Data non disponibile":monthName(g.key))}</b><small>${g.count} allenamenti</small></summary><div class="historyMonthBody">${g.visible.map(historyCard).join("")}${g.remaining?`<button type="button" class="historyMore" data-history-more="${esc(g.key)}">Mostra altri ${Math.min(5,g.remaining)} allenamenti · ${g.remaining} rimanenti</button>`:""}${g.visible.length>5?`<button type="button" class="historyMore" data-history-less="${esc(g.key)}">Mostra solo i primi 5</button>`:""}</div></details>`;
+ }).join("");
+ return `<section id="trainingHistory"><h2>Allenamenti completati</h2><div class="historyFilters">${historySelect("month","Mese",[["","Tutti"],...months.map(k=>[k,monthName(k)])],historyUI.month)}${historySelect("day","Giorno",[["","Tutti"],...days.map(k=>[k,"Giorno "+k])],historyUI.day)}${historySelect("trainingWeek","Settimana scheda",[["","Tutte"],...weeks.map(k=>[k,"Sett. "+k])],historyUI.trainingWeek)}</div>${historyOverview(list,historyUI.month)}<div class="historyList">${cards||"<p>Nessun allenamento per questi filtri.</p>"}</div></section>`;
 }
+document.addEventListener("click",({target})=>{
+ const more=target.closest?.("[data-history-more],[data-history-less]");
+ if(!more)return;
+ const key=more.dataset.historyMore||more.dataset.historyLess;
+ historyUI.monthOpen.set(key,true);
+ historyUI.limits[key]=more.hasAttribute("data-history-less")?5:(historyUI.limits[key]||5)+5;
+ render();
+});
 document.addEventListener("toggle",({target})=>{
  if(!target.isConnected||!target.matches)return;
+ if(target.matches("details[data-history-month]"))historyUI.monthOpen.set(target.dataset.historyMonth,target.open);
  if(target.matches("details[data-history-session]")){
    const k=target.dataset.historySession,h=d.history.find(s=>historyKey(s)===k);
    if(target.open){historyUI.open.add(k);if(h&&!target.querySelector(".historyBody"))target.insertAdjacentHTML("beforeend",historyBody(h));}
@@ -433,7 +443,7 @@ document.addEventListener("toggle",({target})=>{
 },true);
 document.addEventListener("change",({target})=>{
  const k=target.dataset?.historyFilter;
- if(["month","day","trainingWeek"].includes(k)){historyUI[k]=target.value;render();}
+ if(["month","day","trainingWeek"].includes(k)){historyUI[k]=target.value;historyUI.monthOpen.clear();historyUI.limits=Object.create(null);render();}
 });
 
 function train() {
@@ -1286,8 +1296,31 @@ const measures = [
   "Fianchi",
   "Massa grassa (%)",
 ];
+const progressUI={month:"",exercise:""};
+function monthlyBars(rows,field,title,unit){
+ const max=Math.max(1,...rows.map(r=>r[field]));
+ return `<div class="historyGraph monthlyGraph"><h3>${title}</h3><div class="historyBars" role="img" aria-label="${title}">${rows.map(r=>`<div><b>${r[field]}</b><span style="height:${r[field]?Math.max(3,r[field]/max*85):2}px"></span><small>${esc(r.key.slice(5)+"/"+r.key.slice(2,4))}</small></div>`).join("")}</div><small>${unit}</small></div>`;
+}
+function workoutProgress(){
+ const choices=exerciseChoices(d.history);
+ const end=progressUI.month||monthKey(now());
+ const rows=monthlyProgress(d.history,end,6),current=rows.at(-1),past=rows.at(-2);
+ const months=[...new Set([monthKey(now()),...d.history.map(h=>monthKey(h.finish)).filter(Boolean)])].sort().reverse();
+ if(!choices.some(o=>o.key===progressUI.exercise))progressUI.exercise=choices[0]?.key||"";
+ const selected=choices.find(o=>o.key===progressUI.exercise);
+ const compare=(v,p)=>`<small class="${v>p?"gain":v<p?"drop":""}">${v-p>0?"+":""}${v-p} vs mese prec.</small>`;
+ return `<section id="workoutProgress"><h2>Progressi allenamento</h2><label>Mese di riferimento<select data-progress="month">${months.map(m=>`<option value="${esc(m)}" ${m===end?"selected":""}>${esc(monthName(m))}</option>`).join("")}</select></label>
+ <div class="historyKpis compact"><div><small>Sedute</small><b>${current.count}</b>${compare(current.count,past.count)}</div><div><small>Tempo totale</small><b>${durationLabel(current.minutes)}</b></div><div><small>Durata media</small><b>${current.count?current.average+" min":"—"}</b></div></div>
+ ${monthlyBars(rows,"count","Frequenza mensile","Sedute per mese")}${monthlyBars(rows,"average","Durata media per mese","Minuti per seduta · 0 = nessuna seduta o durata non registrata")}
+ <h3 id="exerciseProgress">Progressi per esercizio</h3>${selected?`<label>Scegli esercizio<select data-progress="exercise">${choices.map(o=>`<option value="${esc(o.key)}" ${o.key===progressUI.exercise?"selected":""}>${esc(o.name)} · Giorno ${esc(o.day)}${o.occurrence>1?" · "+o.occurrence+"ª posizione":""}</option>`).join("")}</select></label>${exerciseGraph(selected.h,selected.i,"progress:"+selected.key)}<h4>Ultima seduta · ${esc(date(selected.h.finish))}</h4>${loadTable(selected.h.items[selected.i],logs(selected.h,selected.i),historicalRecords(d.history,selected.h,selected.i)[0])}`:"<p>Completa un allenamento per visualizzare i progressi degli esercizi.</p>"}</section>`;
+}
+document.addEventListener("change",({target})=>{
+ const k=target.dataset?.progress;
+ if(k==="month"||k==="exercise"){progressUI[k]=target.value;render();}
+});
+
 function progress() {
-  return `<section><h2>Check personale</h2>Circonferenze in cm<form><label>Data<input name="Data" type=date required value="${new Date().toLocaleDateString("sv-SE")}"></label><div class="grid">${measures.map((m) => `<label>${m}<input name="${m}" type=number min=0 step=any></label>`).join("")}</div><label>Note<input name="Note"></label></form>${btn(
+  return `${workoutProgress()}<section><h2>Check personale</h2>Circonferenze in cm<form><label>Data<input name="Data" type=date required value="${new Date().toLocaleDateString("sv-SE")}"></label><div class="grid">${measures.map((m) => `<label>${m}<input name="${m}" type=number min=0 step=any></label>`).join("")}</div><label>Note<input name="Note"></label></form>${btn(
     "Salva check",
     () => {
       const form = $("form");
@@ -1306,11 +1339,7 @@ function progress() {
     })
     .join(
       "",
-    )}${d.checks.map((r) => esc(r.Data + " " + r.Note)).join("<br>")}${frequency()}<h2 id="library">Biblioteca esercizi</h2>${unique(
-    d.plans[0].flatMap((p) => p.rows.map((x) => x.name)),
-  )
-    .map((name) => `<section>${esc(name)}${rosyAIButton("exercise",name)}${summary(name)}</section>`)
-    .join("")}`;
+    )}${d.checks.map((r) => esc(r.Data + " " + r.Note)).join("<br>")}<details class="historyGraph"><summary>Frequenza per settimana o anno</summary>${frequency()}</details><details id="library" class="historyGraph"><summary>Biblioteca esercizi · spiegazioni IA</summary>${unique(d.plans[0].flatMap(p=>p.rows.map(x=>x.name))).map(name=>`<div class="libraryExercise"><b>${esc(name)}</b>${rosyAIButton("exercise",name)}</div>`).join("")}</details>`;
 }
 async function hash(text) {
   return Array.from(

@@ -37,3 +37,8 @@ Durante una sessione, premi la matita accanto al numero di una serie completata:
 
 ## Diario allenamenti (20 dicembre 2026)
 In Allenamento → Allenamenti completati, filtra per mese, giorno della scheda e settimana. Il riepilogo mostra sedute, tempo totale, durata media, serie e frequenza. Apri una seduta per il confronto dei carichi massimi con l’ultima seduta comparabile; apri un esercizio per serie, carichi, ripetizioni, record fino a quel giorno e grafico (3, 6 o tutte le sedute). Lo scorrimento è quello della pagina. Modifica abilita le matite sulle serie storiche per correggere kg e ripetizioni senza cambiare il numero di serie; Ripeti crea una nuova sessione; Elimina è un comando compatto con conferma esplicita. Il timer e le notifiche non sono modificati.
+
+### Diario mensile e Progressi (20 dicembre 2026)
+- Allenamenti raggruppati per mese: il primo mese si apre automaticamente, gli altri sono richiudibili. Prime 5 sedute visibili, altre 5 alla volta; filtri invariati. Totali comprendono anche le sedute non mostrate.
+- Grafico del carico massimo visibile all'apertura dell'esercizio, con asse kg, date, carichi, record e variazione; prima registrazione mostrata senza inventare confronti. Grafici con più punti scorrono orizzontalmente.
+- Progressi: frequenza e durata media negli ultimi sei mesi dal mese scelto, confronto con il mese precedente; selettore per esercizio, giorno e occorrenza, tabella ultime serie. Biblioteca IA e check personali conservati. Dati e sincronizzazione invariati.

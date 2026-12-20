@@ -43,3 +43,37 @@ export function exerciseSeries(history,h,i,range="6"){
  const points=(range==="all"?all:all.slice(0,Number(range)||6)).reverse();
  return {points,last:all[0]?.peak??null,record:all.length?Math.max(...all.map(x=>x.peak)):null,delta:points.length>1?difference(points.at(-1).peak,points[0].peak):null};
 }
+
+export function groupHistory(sessions,limits={},pageSize=5){
+ const groups=new Map();
+ for(const h of selectHistory(sessions)){
+  const key=monthKey(h.finish)||"unknown";
+  if(!groups.has(key))groups.set(key,[]);
+  groups.get(key).push(h);
+ }
+ return [...groups].map(([key,rows])=>({key,count:rows.length,visible:rows.slice(0,Math.max(pageSize,limits[key]||0)),remaining:Math.max(0,rows.length-Math.max(pageSize,limits[key]||0))}));
+}
+export function shiftMonth(key,offset){
+ const [y,m]=key.split("-").map(Number);
+ return monthKey(new Date(y,m-1+offset,1));
+}
+export function monthlyProgress(sessions,endMonth,count=6){
+ return Array.from({length:count},(_,i)=>{
+ const key=shiftMonth(endMonth,i-count+1);
+ return {key,...totals(sessions.filter(h=>monthKey(h.finish)===key))};
+ });
+}
+// Exact exercise name, day and occurrence; preserve comparison with the same movement in the same workout.
+export function exerciseChoices(sessions){
+ const options=new Map();
+ for(const h of selectHistory(sessions)){
+  const counts=new Map();
+  h.items.forEach((x,i)=>{
+   const n=(counts.get(x.name)||0)+1;counts.set(x.name,n);
+   if(!h.log.some(l=>l.i===i))return;
+   const key=JSON.stringify([h.day,x.name,n]);
+   if(!options.has(key))options.set(key,{key,name:x.name,day:h.day,occurrence:n,h,i});
+  });
+ }
+ return [...options.values()].sort((a,b)=>a.name.localeCompare(b.name,"it")||Number(a.day)-Number(b.day)||a.occurrence-b.occurrence);
+}

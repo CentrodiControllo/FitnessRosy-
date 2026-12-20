@@ -1093,3 +1093,39 @@ nav { padding-bottom:calc(8px + env(safe-area-inset-bottom, 0px)); }
 .historyLine circle {fill:currentColor;stroke:#111a2b;stroke-width:1;}
 .historyAxis {display:flex;justify-content:space-between;gap:8px;}.historyAxis small {font-size:10px;}
 @media (min-width:600px){.historyKpis:not(.compact){grid-template-columns:repeat(4,minmax(0,1fr));}}
+
+/* Monthly diary + accessible trend charts (v2). */
+:root{--history-accent:#dc9bff}
+#trainingHistory .historyMonth{margin:12px 0;padding:0;border:1px solid #ffffff25;border-radius:14px;background:#ffffff06;}
+#trainingHistory .historyMonth>summary{display:flex;align-items:center;gap:6px;flex-wrap:wrap;list-style:none;padding:12px;margin:0;cursor:pointer;text-transform:capitalize;}
+.historyMonth>summary::-webkit-details-marker{display:none;}
+.historyMonth>summary:after{content:"›";margin-left:auto;color:var(--history-accent);transform:rotate(90deg);}
+.historyMonth[open]>summary:after{transform:rotate(-90deg);}
+.historyMonth>summary b{font-size:15px;}
+.historyMonth>summary small{font-size:11px;}
+.historyMonthBody{padding:0 7px 8px;}
+#trainingHistory .historyMore{font-size:12px;min-height:38px;margin:5px 0;width:100%;padding:7px;box-shadow:none;background:#ffffff09;}
+#trainingHistory .historyCard>summary,#trainingHistory .historyExercise>summary{margin:0;}
+.historyExerciseBody{padding:2px 6px 8px;min-width:0;}
+.historyGraph.exerciseTrend{padding:8px;min-width:0;}
+.historyGraph.exerciseTrend h3{font-size:15px;}
+.graphScroll{max-width:100%;overflow-x:auto;overflow-y:hidden;scrollbar-color:var(--history-accent) #ffffff12;background:#06102466;border-radius:9px;}
+.loadTrend{display:block;width:auto;min-width:100%;height:190px;max-width:none;overflow:visible;}
+.loadTrend .graphGrid{stroke:#ffffff45;stroke-width:1;}
+.loadTrend .graphStroke{stroke:var(--history-accent);stroke-width:3;fill:none;stroke-linejoin:round;}
+.loadTrend .graphDot{fill:var(--history-accent);stroke:#071022;stroke-width:1.5;}
+.loadTrend .graphTick{font-size:10px;fill:#dce7f7;font-family:system-ui;}
+.loadTrend .graphValue{font-size:13px;font-weight:700;fill:#fff;font-family:system-ui;}
+.graphRecord{display:flex;justify-content:space-between;align-items:center;gap:5px;margin:8px 0;}
+.graphRecord small,.graphCaption,.graphEmpty{font-size:12px;}
+.graphCaption{text-align:center;margin:5px 0;color:#dce7f7;}
+.historyRanges button{font-size:11px;flex:1;min-width:0;width:auto;padding:7px 3px;margin:0;}
+.historyKpis .gain,.loads .gain{color:#71ffc1;}
+.historyKpis .drop,.loads .drop{color:#ffcb86;}
+#workoutProgress{min-width:0;overflow:hidden;padding:14px;}
+#workoutProgress select{width:100%;min-width:0;}
+#workoutProgress h3{margin-top:16px;}
+#workoutProgress .monthlyGraph h3{margin-top:0;}
+#workoutProgress .historyBars b{font-size:12px;}
+.libraryExercise{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;padding:8px 0;border-top:1px solid #ffffff20;}
+@media(max-width:390px){#trainingHistory{padding:9px}.historyMonthBody{padding:0 4px 5px}.historyBody{padding:0 5px 7px}.historyGraph.exerciseTrend{padding:5px}.historyKpis.compact>div{padding:5px 2px}.historyKpis b{font-size:14px}.historyKpis small{font-size:10px}}
