@@ -24,7 +24,10 @@ const testWorkout=(month,day,id,kg)=>{
   items:[{name:'Test panca',count:1,reps:'10',rest:60}],log:[{i:0,kg,rep:10,time:finish}]};
 };
 d.history=[testWorkout(10,20,'prior',20),...Array.from({length:12},(_,i)=>testWorkout(11,i+1,'test-'+i,25+i))];
-if(new URLSearchParams(location.search).has("live")) d.session={id:"synthetic-live",day:1,trainingWeek:7,version:1,start:Date.now(),end:0,log:[],items:[{name:"Test panca",count:3,reps:"10",rest:60}]};
+if(new URLSearchParams(location.search).has("live")) {
+ const old=d.history.at(-1); old.items[0].count=3; old.log.push({i:0,kg:0,rep:8,time:old.finish},{i:0,kg:0,rep:8,time:old.finish});
+ d.session={id:"synthetic-live",day:1,trainingWeek:7,version:1,start:Date.now(),end:0,log:[],items:[{name:"Test panca",count:3,reps:"10",rest:60}]};
+}
 """
     assert "const emptyArchive =" in source
     (target/"app.js").write_text(source.replace("const emptyArchive =",fixture+"\nconst emptyArchive =",1))
@@ -115,6 +118,17 @@ if(new URLSearchParams(location.search).has("live")) d.session={id:"synthetic-li
             page.fill("#rep","8")
             page.get_by_role("button",name="Serie completata",exact=True).click()
             expect(page.locator(".liveSeriesCount")).to_have_text("Serie completate 1/3")
+            expect(page.locator("#kg")).to_have_value("42.5")
+            page.fill("#kg","35")
+            page.fill("#rep","8")
+            page.get_by_role("button",name="Serie completata",exact=True).click()
+            expect(page.locator(".liveSeriesCount")).to_have_text("Serie completate 2/3")
+            expect(page.locator("#kg")).to_have_value("35")
+            expect(page.locator(".liveExercise .loads tbody tr").nth(0).locator("td").nth(1)).to_contain_text("42,5")
+            expect(page.locator(".liveExercise .loads tbody tr").nth(1).locator("td").nth(1)).to_contain_text("35")
+            page.get_by_role("button",name="Annulla ultima serie",exact=True).click()
+            expect(page.locator(".liveSeriesCount")).to_have_text("Serie completate 1/3")
+            expect(page.locator("#kg")).to_have_value("35")
             page.get_by_role("button",name="Annulla ultima serie",exact=True).click()
             expect(page.locator(".liveSeriesCount")).to_have_text("Serie completate 0/3")
             assert not errors, errors

@@ -17,5 +17,5 @@ export function correctSet(session, exerciseIndex, entry, change) {
   if (String(change.kg ?? "").trim() === "" || !Number.isFinite(kg) || kg < 0 ||
       (rep !== "" && (!Number.isInteger(Number(rep)) || Number(rep) < 0)))
     throw Error("Controlla peso e ripetizioni.");
-  session.log[pos] = {...entry, kg, rep};
+  session.log[pos] = {...entry, kg, rep, ...(kg !== entry.kg ? {manualWeight:true} : {})};
 }

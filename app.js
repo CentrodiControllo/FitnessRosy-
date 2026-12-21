@@ -5,7 +5,7 @@ import { watchRosyUpdates, offerRosyUpdate } from "./update-check.js";
 import { mountRosyAI, configureRosyAI, rosyAIButton } from "./rosy-ai.js";
 import { editPortrait, showPortrait } from "./portrait.js";
 import { alertControl, checkRest } from "./rest-alert.js";
-import { priorLoads, difference } from "./loads.js";
+import { priorLoads, difference, proposedLoad, validLoad } from "./loads.js";
 import { pdfTools } from "./pdf-reader.js";
 import { currentWeek, localDay } from "./weeks.js";
 import {
@@ -456,8 +456,12 @@ function train() {
     n = logs(s, i).length,
     step = d.steps[x.name] || 2.5;
   const records = priorLoads(d.history, s, i);
-  const kg = x.kg ?? records[0]?.sets[n]?.kg ?? logs(s, i).at(-1)?.kg ?? 0;
-  const adjust = (v) => (x.kg = Math.max(0, +(+$("#kg").value + v).toFixed(2)));
+  const kg = proposedLoad(x.kg, logs(s, i), records[0]?.sets);
+  const adjust = (v) => {
+    const field = $("#kg");
+    const value = field.checkValidity() && validLoad(field.valueAsNumber) ? field.valueAsNumber : kg;
+    x.kg = Math.max(0, +(value + v).toFixed(2));
+  };
   const total = s.items.reduce((a, b) => a + Number(b.count), 0);
   return `<article class="sessionHead">${s.trial ? "<b>Modalità prova · non conta nei progressi</b>" : ""}<div class="row"><strong>Giorno ${esc(s.day)}${s.trainingWeek ? " · Sett. " + esc(s.trainingWeek) : ""}</strong><small id="duration"></small>${pdfTools(active(0), 0, x.page)}</div><div class="seriesProgress"><progress value="${s.log.length}" max="${total}"></progress><small>${s.log.length}/${total} serie</small></div>${exercisePicker(s, i)}</article>
  <section class="liveExercise"><h2>${esc(x.name)}</h2>${progression(x)}${x.sequence ? esc(x.sequence.join(" • ")) + " rip. in sequenza" : esc(x.count) + " × " + esc(x.reps)} · ${x.rest == null ? "Recupero non cronometrato" : "Recupero " + esc(x.rest) + " s"}${x.page ? " · PDF pag. " + esc(x.page) : ""}${x.notes ? `<details class="instructions"><summary>Note e tecnica</summary>${esc(x.notes)}</details>` : ""}${rosyAIButton("exercise",x.name)}${loadTable(x, logs(s, i), records[0], kg, (entry, ordinal) => editSet(s, i, entry, ordinal))}
@@ -487,10 +491,12 @@ function train() {
              !$("#rep").checkValidity()
            )
              throw Error("Controlla i valori");
+           const manualWeight = validLoad(x.kg);
            adjust(0);
            s.log.push({
              i,
              kg: x.kg,
+             manualWeight,
              rep: $("#rep").value,
              ...(x.blocks ? { target: x.reps } : {}),
              time: now(),
@@ -589,7 +595,10 @@ document.oninput = (e) => {
       $("#draftKg").textContent = numberKg(kg);
       $("#draftDelta").innerHTML = delta(kg, before?.kg);
     }
-    x[id] = id === "kg" ? +e.target.value : e.target.value;
+    if (id === "kg") {
+      if (!e.target.checkValidity() || !validLoad(e.target.valueAsNumber)) return;
+      x.kg = e.target.valueAsNumber;
+    } else x[id] = e.target.value;
     save().catch(() => {
       $("#status").textContent =
         "Salvataggio locale non riuscito · esporta backup";

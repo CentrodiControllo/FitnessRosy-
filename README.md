@@ -47,3 +47,6 @@ In Allenamento → Allenamenti completati, filtra per mese, giorno della scheda 
 
 ### 21 dicembre 2026 — Riquadro allenamento compatto
 Campanella (verde quando attiva) e matita nell’intestazione, accanto a Cambia account / Esci. Stato permessi e personalizzazione messaggio nel dialogo della matita. Ridotti margini e altezza del pannello giorno/settimana e dei controlli serie, peso e ripetizioni. Timer, dati, notifiche e logica delle serie invariati.
+
+### 21 dicembre 2026 — Memoria del carico per serie
+Il peso impostato manualmente in un esercizio diventa proposta delle serie successive. Ogni serie conserva i kg effettivi. Nella seduta seguente, se non si cambia il peso, sono riproposti i carichi registrati per le singole serie; vecchi zeri non espliciti non azzerano il carico positivo durante la seduta. Lo zero inserito volontariamente resta valido. Dati esistenti non riscritti.
