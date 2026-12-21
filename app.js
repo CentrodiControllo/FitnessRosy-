@@ -59,7 +59,7 @@ accountExit.type = "button";
 accountExit.id = "accountExit";
 accountExit.dataset.rosyLogout = "";
 accountExit.textContent = "Cambia account / Esci";
-document.querySelector("header").append(accountExit);
+document.querySelector(".displayTools").prepend(accountExit);
 document.addEventListener("click", async event => {
   if (!event.target.closest("[data-rosy-logout]") || busy) return;
   if (editing && !confirm("Potresti avere modifiche non salvate nel modulo aperto. Uscire?")) return;
@@ -459,12 +459,12 @@ function train() {
   const kg = x.kg ?? records[0]?.sets[n]?.kg ?? logs(s, i).at(-1)?.kg ?? 0;
   const adjust = (v) => (x.kg = Math.max(0, +(+$("#kg").value + v).toFixed(2)));
   const total = s.items.reduce((a, b) => a + Number(b.count), 0);
-  return `<article class="sessionHead">${s.trial ? "<b>Modalità prova · non conta nei progressi</b>" : ""}<div class="row"><strong>Giorno ${esc(s.day)}${s.trainingWeek ? " · Sett. " + esc(s.trainingWeek) : ""}</strong><small id="duration"></small>${pdfTools(active(0), 0, x.page)}</div><div class="seriesProgress"><progress value="${s.log.length}" max="${total}"></progress><small>${s.log.length}/${total} serie</small></div>${exercisePicker(s, i)}${alertControl()}</article>
- <section><h2>${esc(x.name)}</h2>${progression(x)}${x.sequence ? esc(x.sequence.join(" • ")) + " rip. in sequenza" : esc(x.count) + " × " + esc(x.reps)} · ${x.rest == null ? "Recupero non cronometrato" : "Recupero " + esc(x.rest) + " s"}${x.page ? " · PDF pag. " + esc(x.page) : ""}${x.notes ? `<details class="instructions"><summary>Note e tecnica</summary>${esc(x.notes)}</details>` : ""}${rosyAIButton("exercise",x.name)}${loadTable(x, logs(s, i), records[0], kg, (entry, ordinal) => editSet(s, i, entry, ordinal))}
- <p>Serie completate ${n}/${esc(x.count)}</p><label for="kg">Carico in kg ${x.kg == null ? "(proposta)" : ""}</label>
- <div class="row">${btn("−", () => adjust(-step))}<input style="width:45%" id="kg" type=number min=0 step=any value="${esc(kg)}">${btn("+", () => adjust(step))}</div>
- Passo ${[1, 2.5, 5].map((a) => btn(numberKg(a), () => (d.steps[x.name] = a), step === a ? "on" : "")).join("")}
- <label>Ripetizioni effettive<input id="rep" type=number min=0 placeholder="${esc(x.sequence?.[n] ?? x.reps)}" value="${esc(x.rep)}"></label><label>Note<input id="memo" value="${esc(x.memo)}"></label>${chart(records)}${records.length ? `<details><summary>Ultime sessioni</summary>${summary(x.name, s.day)}</details>` : ""}</section>
+  return `<article class="sessionHead">${s.trial ? "<b>Modalità prova · non conta nei progressi</b>" : ""}<div class="row"><strong>Giorno ${esc(s.day)}${s.trainingWeek ? " · Sett. " + esc(s.trainingWeek) : ""}</strong><small id="duration"></small>${pdfTools(active(0), 0, x.page)}</div><div class="seriesProgress"><progress value="${s.log.length}" max="${total}"></progress><small>${s.log.length}/${total} serie</small></div>${exercisePicker(s, i)}</article>
+ <section class="liveExercise"><h2>${esc(x.name)}</h2>${progression(x)}${x.sequence ? esc(x.sequence.join(" • ")) + " rip. in sequenza" : esc(x.count) + " × " + esc(x.reps)} · ${x.rest == null ? "Recupero non cronometrato" : "Recupero " + esc(x.rest) + " s"}${x.page ? " · PDF pag. " + esc(x.page) : ""}${x.notes ? `<details class="instructions"><summary>Note e tecnica</summary>${esc(x.notes)}</details>` : ""}${rosyAIButton("exercise",x.name)}${loadTable(x, logs(s, i), records[0], kg, (entry, ordinal) => editSet(s, i, entry, ordinal))}
+ <p class="liveSeriesCount">Serie completate ${n}/${esc(x.count)}</p><label for="kg">Carico in kg ${x.kg == null ? "(proposta)" : ""}</label>
+ <div class="row liveWeight">${btn("−", () => adjust(-step))}<input id="kg" type=number min=0 step=any value="${esc(kg)}">${btn("+", () => adjust(step))}</div>
+ <div class="liveStep"><span>Passo kg</span>${[1, 2.5, 5].map((a) => btn(numberKg(a), () => (d.steps[x.name] = a), step === a ? "on" : "")).join("")}</div>
+ <label class="liveReps">Ripetizioni effettive<input id="rep" type=number min=0 placeholder="${esc(x.sequence?.[n] ?? x.reps)}" value="${esc(x.rep)}"></label><label>Note<input id="memo" value="${esc(x.memo)}"></label>${chart(records)}${records.length ? `<details><summary>Ultime sessioni</summary>${summary(x.name, s.day)}</details>` : ""}</section>
  <div class="sticky"><div class="row"><strong id="timer"></strong>${btn(
    s.paused != null ? "Riprendi" : "Pausa",
    () => {
@@ -1433,6 +1433,9 @@ document.addEventListener("input", ({ target }) => {
     editing = true;
 });
 function render() {
+  document.body.classList.toggle("liveWorkout", page === 1 && !!d.session);
+  const restToolbar = $("#restToolbar");
+  if (restToolbar && !restToolbar.firstElementChild) restToolbar.innerHTML = alertControl();
   showPortrait(d.portrait);
   editing = false;
   actions = [];

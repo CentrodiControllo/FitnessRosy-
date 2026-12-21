@@ -44,3 +44,6 @@ In Allenamento → Allenamenti completati, filtra per mese, giorno della scheda 
 - Progressi: frequenza e durata media negli ultimi sei mesi dal mese scelto, confronto con il mese precedente; selettore per esercizio, giorno e occorrenza, tabella ultime serie. Biblioteca IA e check personali conservati. Dati e sincronizzazione invariati.
 
 - Biblioteca esercizi: pulsanti Spiegazione IA sempre a destra, nome a capo anche su schermi stretti.
+
+### 21 dicembre 2026 — Riquadro allenamento compatto
+Campanella (verde quando attiva) e matita nell’intestazione, accanto a Cambia account / Esci. Stato permessi e personalizzazione messaggio nel dialogo della matita. Ridotti margini e altezza del pannello giorno/settimana e dei controlli serie, peso e ripetizioni. Timer, dati, notifiche e logica delle serie invariati.

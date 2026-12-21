@@ -24,6 +24,7 @@ const testWorkout=(month,day,id,kg)=>{
   items:[{name:'Test panca',count:1,reps:'10',rest:60}],log:[{i:0,kg,rep:10,time:finish}]};
 };
 d.history=[testWorkout(10,20,'prior',20),...Array.from({length:12},(_,i)=>testWorkout(11,i+1,'test-'+i,25+i))];
+if(new URLSearchParams(location.search).has("live")) d.session={id:"synthetic-live",day:1,trainingWeek:7,version:1,start:Date.now(),end:0,log:[],items:[{name:"Test panca",count:3,reps:"10",rest:60}]};
 """
     assert "const emptyArchive =" in source
     (target/"app.js").write_text(source.replace("const emptyArchive =",fixture+"\nconst emptyArchive =",1))
@@ -83,6 +84,39 @@ d.history=[testWorkout(10,20,'prior',20),...Array.from({length:12},(_,i)=>testWo
                 assert name["x"]+name["width"]<=button["x"]+1, "button must remain to the right"
                 assert abs((name["y"]+name["height"]/2)-(button["y"]+button["height"]/2))<=2, "button moved below the name"
                 assert button["x"]+button["width"]<=width, "button clipped"
+            page.context.grant_permissions(["notifications"],origin="http://127.0.0.1:4186")
+            page.set_viewport_size({"width":360,"height":740})
+            page.goto("http://127.0.0.1:4186/?live=1")
+            page.get_by_role("button",name="Allenamento",exact=True).click()
+            expect(page.locator("header #restAlert")).to_be_visible()
+            expect(page.locator("header #restCustomize")).to_be_visible()
+            expect(page.locator(".sessionHead .restAlert")).to_have_count(0)
+            expect(page.locator(".liveExercise #kg")).to_be_visible()
+            page.locator("#restCustomize").click()
+            expect(page.locator("#restPermissionStatus")).to_be_visible()
+            page.locator("#messageEditor input[maxlength]").fill("Test recupero")
+            page.locator("#phoneText").check()
+            page.get_by_role("button",name="Salva messaggio",exact=True).click()
+            page.locator("#restCustomize").click()
+            expect(page.locator("#messageEditor input[maxlength]")).to_have_value("Test recupero")
+            expect(page.locator("#phoneText")).to_be_checked()
+            page.locator("#messageEditor button[value=cancel]").click()
+            expect(page.locator("#restAlert")).to_have_attribute("aria-pressed","false")
+            page.locator("#restAlert").click()
+            expect(page.locator("#restAlert")).to_have_attribute("aria-pressed","true")
+            for width in [320,360,740]:
+                page.set_viewport_size({"width":width,"height":740})
+                box=page.locator("#restAlert").bounding_box()
+                pencil=page.locator("#restCustomize").bounding_box()
+                assert box["x"]+box["width"]<=pencil["x"]+1
+                assert pencil["x"]+pencil["width"]<=width
+                assert page.evaluate("document.documentElement.scrollWidth <= innerWidth+1")
+            page.fill("#kg","42.5")
+            page.fill("#rep","8")
+            page.get_by_role("button",name="Serie completata",exact=True).click()
+            expect(page.locator(".liveSeriesCount")).to_have_text("Serie completate 1/3")
+            page.get_by_role("button",name="Annulla ultima serie",exact=True).click()
+            expect(page.locator(".liveSeriesCount")).to_have_text("Serie completate 0/3")
             assert not errors, errors
             print("Monthly diary and single exercise charts: UI smoke passed")
             browser.close()

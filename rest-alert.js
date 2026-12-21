@@ -34,11 +34,21 @@ function showNotice(text, preview = false) {
   }
   hideTimer = setTimeout(dismiss, 8000);
 }
+function notificationHint() {
+  if (!supported()) return "Avviso in app: questo dispositivo non supporta le notifiche esterne.";
+  if (Notification.permission === "denied") return "Avviso in app. Consenti le notifiche nelle impostazioni del sito sul dispositivo.";
+  if (failure) return "Notifica esterna non disponibile al momento. L’avviso in app resta utilizzabile.";
+  if (Notification.permission === "granted") return "Notifiche consentite. Il sistema può ritardarle a schermo bloccato.";
+  return "Avviso in app. Puoi consentire le notifiche esterne con il pulsante qui sotto.";
+}
 function editMessage() {
+  if (document.querySelector("#messageEditor")) return;
   const dialog = document.createElement("dialog");
   dialog.id = "messageEditor";
   dialog.setAttribute("aria-labelledby", "messageTitle");
   dialog.innerHTML = `<form method="dialog"><h2 id="messageTitle">Avviso di fine recupero</h2>
+  <small id="restPermissionStatus"></small>
+  <button type="button" id="restPermission" hidden>Consenti notifiche</button>
   <label>Messaggio personale<input maxlength="100" autocomplete="off"></label>
   <small>In Fitness Rosy il messaggio rimane visibile per 8 secondi.</small>
   <label class="phoneChoice"><input id="phoneText" type="checkbox">Mostra il messaggio anche nelle notifiche del telefono</label>
@@ -46,7 +56,18 @@ function editMessage() {
   <button type="button" id="previewRest">Anteprima</button>
   <button type="button" id="resetRest">Testo iniziale</button>
   <div class="row"><button value="cancel">Annulla</button><button class="primary" value="save">Salva messaggio</button></div></form>`;
-  const input = dialog.querySelector("input");
+  const permissionButton = dialog.querySelector("#restPermission");
+  function updatePermission() {
+    dialog.querySelector("#restPermissionStatus").textContent = (enabled ? "Avviso attivo. " : "Avviso disattivato. ") + notificationHint();
+    permissionButton.hidden = !supported() || Notification.permission !== "default";
+  }
+  permissionButton.onclick = async () => {
+    try { await Notification.requestPermission(); failure = false; }
+    catch { failure = true; }
+    updatePermission(); refresh();
+  };
+  updatePermission();
+  const input = dialog.querySelector("input:not([type=checkbox])");
   input.value = message();
   const phoneText = dialog.querySelector("#phoneText");
   phoneText.checked = includeText();
@@ -94,12 +115,8 @@ function chime() {
   }
 }
 export function alertControl() {
-  const phone =
-    supported() && Notification.permission === "granted" && !failure;
-  const hint = phone
-    ? "Notifiche consentite. Il sistema può ritardarle a schermo bloccato."
-    : "Avviso in app. Per le notifiche abilita il permesso del sito su un dispositivo compatibile.";
-  return `<div class="restAlert"><div class="restActions"><button type="button" id="restAlert" aria-pressed="${enabled}">${createElement(enabled ? Bell : BellOff).outerHTML} ${enabled ? "Avviso recupero attivo" : "Attiva avviso recupero"}</button>${enabled ? `<button id="restCustomize" type="button" title="Personalizza messaggio" aria-label="Personalizza messaggio">${createElement(Pencil).outerHTML}</button>` : ""}</div>${enabled ? "<small>" + hint + "</small>" : ""}</div>`;
+  const label = enabled ? "Avviso recupero attivo · Disattiva" : "Avviso recupero disattivato · Attiva";
+  return `<div class="restAlert"><div class="restActions"><button type="button" id="restAlert" aria-pressed="${enabled}" aria-label="${label}" title="${label}">${createElement(enabled ? Bell : BellOff).outerHTML}</button><button id="restCustomize" type="button" title="Personalizza messaggio e notifiche" aria-label="Personalizza messaggio e notifiche">${createElement(Pencil).outerHTML}</button></div></div>`;
 }
 function refresh() {
   const panel = document.querySelector(".restAlert");

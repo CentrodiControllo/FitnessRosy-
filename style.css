@@ -1131,3 +1131,52 @@ nav { padding-bottom:calc(8px + env(safe-area-inset-bottom, 0px)); }
 .libraryExercise>b{min-width:0;overflow-wrap:anywhere;white-space:normal;line-height:1.35;}
 .libraryExercise>button{justify-self:end;width:auto;min-width:0;min-height:40px;margin:0;padding:7px 10px;font-size:clamp(11px,3vw,14px);white-space:nowrap;}
 @media(max-width:390px){#trainingHistory{padding:9px}.historyMonthBody{padding:0 4px 5px}.historyBody{padding:0 5px 7px}.historyGraph.exerciseTrend{padding:5px}.historyKpis.compact>div{padding:5px 2px}.historyKpis b{font-size:14px}.historyKpis small{font-size:10px}}
+
+/* Compact recovery controls in the header; the permission explanation lives in the editor. */
+header .displayTools{display:flex;align-items:center;gap:6px;flex-wrap:wrap;width:100%;min-width:0;}
+header #restToolbar{flex:0 0 auto;min-width:0;}
+header .restAlert{margin:0;}
+header .restActions{display:flex;gap:5px;flex-wrap:nowrap;}
+header #restAlert,header #restCustomize{display:grid;place-items:center;flex:none;width:44px;min-width:44px;height:44px;min-height:44px;padding:0;margin:0;border-radius:13px;}
+header #restAlert svg,header #restCustomize svg{width:20px;height:20px;}
+header #restAlert[aria-pressed=true]{border-color:#65ffc0;color:#65ffc0;}
+header #restAlert[aria-pressed=true] svg{color:#65ffc0;}
+header #restAlert[aria-pressed=false] svg{color:#a6afbf;}
+header #accountExit{margin:0;min-height:44px;}
+#restPermission[hidden]{display:none;}
+#restPermissionStatus{font-size:13px;line-height:1.4;margin:8px 0;}
+@media(min-width:761px){header .displayTools{width:auto;margin-left:auto;}}
+@media(max-width:760px){body.liveWorkout{padding-top:10px;}body.liveWorkout header{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 8px;min-height:0;}
+ body.liveWorkout header strong{font-size:clamp(18px,5.1vw,27px);min-width:0;}
+ body.liveWorkout header #status{max-width:100%;font-size:10px;padding:3px 6px;}
+ body.liveWorkout header .displayTools{grid-column:1/-1;}}
+/* Only the active workout becomes denser. Keep the buttons easy to tap. */
+.liveWorkout main>h1{font-size:clamp(19px,4.6vw,25px);margin:7px 0;}
+.liveWorkout .sessionHead{padding:9px 11px;margin:6px 0 8px;}
+.sessionHead>.row{gap:4px 8px;}
+.sessionHead strong{font-size:16px;}
+.sessionHead #duration{font-size:12px;}
+.sessionHead .pdfTools{margin:2px 0;}
+.sessionHead .pdfTools button,.sessionHead .pdfTools a{font-size:12px;min-height:40px;padding:6px;}
+.sessionHead .seriesProgress{margin:5px 0;gap:7px;}
+.sessionHead .seriesProgress small{font-size:12px;}
+.sessionHead .seriesProgress progress{height:7px;}
+.sessionHead .exerciseNav{grid-template-columns:44px minmax(0,1fr) 44px;gap:4px;}
+.sessionHead .exerciseNav button{margin:0;height:44px;min-height:44px;padding:4px 0;}
+.liveExercise{padding:11px 12px;margin:8px 0;}
+.liveExercise h2{margin:0 0 5px;font-size:clamp(18px,4.7vw,23px);}
+.liveExercise .instructions{margin:5px 0;}
+.liveExercise button[data-fitness-ai],.liveExercise button[data-rosy-ai]{margin:4px 0;min-height:36px;padding:6px 10px;font-size:13px;}
+.liveExercise .loads{margin:6px 0;}
+.liveExercise .loads table{border-spacing:0 3px;}
+.liveExercise .loads td,.liveExercise .loads th{padding:4px 1px;}
+.liveExercise .liveSeriesCount{font-size:14px;margin:5px 0;}
+.liveExercise .liveWeight{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:8px;}
+.liveExercise .liveWeight button{padding:4px;min-height:44px;margin:3px 0;}
+.liveExercise #kg{width:100%;min-height:44px;font-size:21px;padding:6px;margin:3px 0;}
+.liveExercise .liveStep{display:flex;align-items:center;gap:5px;flex-wrap:nowrap;margin:2px 0;}
+.liveExercise .liveStep span{margin-right:auto;font-size:13px;white-space:nowrap;}
+.liveExercise .liveStep button{min-width:42px;min-height:40px;padding:6px 8px;margin:2px 0;font-size:14px;}
+.liveExercise .liveReps{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:2px 0;}
+.liveExercise .liveReps input{width:92px;min-height:42px;padding:6px 8px;margin:2px 0;}
+.liveExercise #memo{min-height:42px;margin:2px 0;padding:7px 8px;}
