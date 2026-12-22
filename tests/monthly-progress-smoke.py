@@ -1,6 +1,6 @@
 """Browser test with synthetic workouts; never uses real accounts or cloud data."""
 from playwright.sync_api import sync_playwright, expect
-import os, shutil, tempfile, subprocess, time, urllib.request
+import os, shutil, tempfile, subprocess, time, urllib.request, re
 from pathlib import Path
 root=Path(__file__).resolve().parents[1]
 with tempfile.TemporaryDirectory() as tmp:
@@ -12,7 +12,7 @@ with tempfile.TemporaryDirectory() as tmp:
     (target/"node_modules").symlink_to(root/"node_modules",target_is_directory=True)
     (target/"cloud.js").write_text("""
 export async function connect(){
-  return {key:'synthetic-progress',initial:null,empty:true,admin:false,aiUser:()=>null,
+  return {key:'synthetic-progress',initial:null,empty:true,admin:new URLSearchParams(location.search).has('test-admin'),aiUser:()=>null,
     subscribe(){},async save(){},async logout(){}};
 }
 """)
@@ -58,6 +58,11 @@ if(new URLSearchParams(location.search).has("archive")) {
             page.on("pageerror",lambda e: errors.append(str(e)))
             page.route("https://**/*",lambda route:route.abort())
             page.goto("http://127.0.0.1:4186/")
+            expect(page.locator(".welcome h1")).to_have_text(re.compile(r"^Buon(giorno|asera), Rosy\.$"))
+            page.goto("http://127.0.0.1:4186/?test-admin=1")
+            expect(page.locator(".welcome h1")).to_have_text(re.compile(r"^Buon(giorno|asera), Admin\.$"))
+            page.goto("http://127.0.0.1:4186/")
+
             page.get_by_role("button",name="Allenamento",exact=True).click()
             month=page.locator(".historyMonth").first
             expect(month).to_contain_text("12 allenamenti")

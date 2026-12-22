@@ -209,7 +209,7 @@ function home() {
   };
   const tile = (a, label, action) =>
     `<button data-i="${actions.push(action) - 1}">${icon(a)}${label}</button>`;
-  return `${last && last === justFinished && !d.session ? workoutRecap(last) : ""}<div class="welcome"><h1>${new Date().getHours() < 18 ? "Buongiorno" : "Buonasera"}${cloud.admin ? ", Admin" : ", " + esc(d.nickname || "Rosy")} 👋</h1>Pronta per il tuo allenamento?</div>
+  return `${last && last === justFinished && !d.session ? workoutRecap(last) : ""}<div class="welcome"><h1>${new Date().getHours() < 18 ? "Buongiorno" : "Buonasera"}${cloud.admin ? ", Admin" : ", " + esc(d.nickname?.trim() || "Rosy")}.</h1>Pronta per il tuo allenamento?</div>
  ${!active(0) && !active(1) ? planInput() : ""}<div class="board"><section class="lift"><h2>${icon(Dumbbell)} Allenamento di oggi</h2>
  ${d.session ? `<b>Giorno ${esc(d.session.day)}</b>${btn("Riprendi allenamento", () => go(1), "primary")}` : `<p>${active(0) ? "Scegli il giorno" : "Importa la scheda per iniziare"}</p>${blockPicker()}<div class="day">${days()}</div>`}${pdfTools(active(0), 0)}</section>
  <section><h2>${icon(CalendarDays)} Obiettivo settimanale</h2>${goal}${
@@ -1450,7 +1450,7 @@ function more() {
     d.portrait = value;
   }, "primary")}${d.portrait ? btn("Ripristina immagine originale", () => {
     if (confirm("Ripristinare l’immagine predefinita?")) delete d.portrait;
-  }) : ""}</section>${planInput()}<section><label>Nome sulla dashboard<input id="nickname" value="${esc(d.nickname)}"></label>${btn("Salva nome", () => (d.nickname = $("#nickname").value.trim()))}</section><section><h2>Documenti</h2><small>La prima volta scegli una scheda o una dieta. Puoi provare un esempio fittizio prima di importare il tuo PDF.</small>${[
+  }) : ""}</section>${planInput()}<section><label>Nome sulla dashboard<input id="nickname" placeholder="Rosy" value="${esc(d.nickname)}"></label>${btn("Salva nome", () => (d.nickname = $("#nickname").value.trim()))}</section><section><h2>Documenti</h2><small>La prima volta scegli una scheda o una dieta. Puoi provare un esempio fittizio prima di importare il tuo PDF.</small>${[
     "Scheda allenamento",
     "Dieta",
   ]
