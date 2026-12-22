@@ -28,6 +28,13 @@ if(new URLSearchParams(location.search).has("live")) {
  const old=d.history.at(-1); old.items[0].count=3; old.log.push({i:0,kg:0,rep:8,time:old.finish},{i:0,kg:0,rep:8,time:old.finish});
  d.session={id:"synthetic-live",day:1,trainingWeek:7,version:1,start:Date.now(),end:0,log:[],items:[{name:"Test panca",count:3,reps:"10",rest:60}]};
 }
+if(new URLSearchParams(location.search).has("moved")) {
+ d.session={id:"synthetic-moved",day:3,version:2,start:Date.now(),end:0,log:[],items:[{name:"Test panca",count:3,reps:"10",rest:60}]};
+}
+if(new URLSearchParams(location.search).has("archive")) {
+ delete d.session;
+ d.plans[0]=[{id:+new Date(2026,11,1),releaseDate:"2026-11-29",planName:"Piano precedente",text:"Test",rows:[{day:1,name:"Test panca",count:3,reps:"10",rest:60}]},{id:+new Date(2026,11,12),releaseDate:"2026-12-10",planName:"Piano nuovo",text:"Test",rows:[{day:3,name:"Test panca",count:3,reps:"10",rest:60}]}];
+}
 """
     assert "const emptyArchive =" in source
     (target/"app.js").write_text(source.replace("const emptyArchive =",fixture+"\nconst emptyArchive =",1))
@@ -131,6 +138,23 @@ if(new URLSearchParams(location.search).has("live")) {
             expect(page.locator("#kg")).to_have_value("35")
             page.get_by_role("button",name="Annulla ultima serie",exact=True).click()
             expect(page.locator(".liveSeriesCount")).to_have_text("Serie completate 0/3")
+            page.goto("http://127.0.0.1:4186/?moved=1")
+            page.get_by_role("button",name="Allenamento",exact=True).click()
+            expect(page.locator("#kg")).to_have_value("36")
+            expect(page.locator(".liveExercise .loads>small")).to_contain_text("Giorno 1 (altro giorno)")
+            page.goto("http://127.0.0.1:4186/?archive=1")
+            page.get_by_role("button",name="Allenamento",exact=True).click()
+            current=page.locator(".planArchiveCard").first
+            expect(current).to_contain_text("Rilascio PDF: 10/12/2026")
+            expect(current).to_contain_text("Attivazione: 12/12/2026")
+            current.get_by_role("button",name="Modifica dati").click()
+            page.locator(".planMetadataEditor [name=releaseDate]").fill("2026-12-11")
+            page.locator(".planMetadataEditor [name=planName]").fill("Piano corretto")
+            page.get_by_role("button",name="Salva dati").click()
+            expect(current).to_contain_text("Rilascio PDF: 11/12/2026")
+            expect(current).to_contain_text("Piano corretto")
+            page.locator(".planOlder>summary").click()
+            expect(page.locator(".planOlder .planArchiveCard")).to_contain_text("Rilascio PDF: 29/11/2026")
             assert not errors, errors
             print("Monthly diary and single exercise charts: UI smoke passed")
             browser.close()

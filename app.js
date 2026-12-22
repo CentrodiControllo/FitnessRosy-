@@ -5,7 +5,8 @@ import { watchRosyUpdates, offerRosyUpdate } from "./update-check.js";
 import { mountRosyAI, configureRosyAI, rosyAIButton } from "./rosy-ai.js";
 import { editPortrait, showPortrait } from "./portrait.js";
 import { alertControl, checkRest } from "./rest-alert.js";
-import { priorLoads, difference, proposedLoad, validLoad } from "./loads.js";
+import { validReleaseDate, detectReleaseDate, formatReleaseDate } from "./plan-dates.js";
+import { trainingPriorLoads, priorLoads, difference, proposedLoad, validLoad } from "./loads.js";
 import { pdfTools } from "./pdf-reader.js";
 import { currentWeek, localDay } from "./weeks.js";
 import {
@@ -32,6 +33,7 @@ let page = 0,
   actions = [],
   focus = 0,
   kind = 0,
+  draftMeta = {},
   draft = "",
   pdf = "",
   preview = 1,
@@ -138,7 +140,7 @@ function startDay(day) {
   if (d.session) return go(1);
   if (!active(0)) {
     kind = 0;
-    draft = pdf = "";
+    draft = pdf = ""; draftMeta = {};
     source = [];
     go(5);
     return;
@@ -309,7 +311,7 @@ function loadTable(x, done, past, draft, edit) {
     old.length,
     live ? Math.min(Number(x.count), Math.max(done.length + 1, 20)) : 0,
   );
-  return `<div class="loads"><small>${past ? "Precedente · " + date(past.finish) : "Prima registrazione per questo giorno"} · kg</small>
+  return `<div class="loads"><small>${past ? "Precedente · " + date(past.finish) + (past.crossDay ? " · Giorno " + esc(past.day) + " (altro giorno)" : "") : "Prima registrazione per questo giorno"} · kg</small>
   <table><thead><tr><th>Serie</th><th>Prima</th><th>${live ? "Oggi" : "Seduta"}</th><th>Diff. kg</th></tr></thead>
   <tbody>${Array.from({ length: count }, (_, j) => {
     const current = live && j === done.length && j < x.count;
@@ -455,7 +457,7 @@ function train() {
     x = s.items[i],
     n = logs(s, i).length,
     step = d.steps[x.name] || 2.5;
-  const records = priorLoads(d.history, s, i);
+  const records = trainingPriorLoads(d.history, s, i);
   const kg = proposedLoad(x.kg, logs(s, i), records[0]?.sets);
   const adjust = (v) => {
     const field = $("#kg");
@@ -468,7 +470,7 @@ function train() {
  <p class="liveSeriesCount">Serie completate ${n}/${esc(x.count)}</p><label for="kg">Carico in kg ${x.kg == null ? "(proposta)" : ""}</label>
  <div class="row liveWeight">${btn("−", () => adjust(-step))}<input id="kg" type=number min=0 step=any value="${esc(kg)}">${btn("+", () => adjust(step))}</div>
  <div class="liveStep"><span>Passo kg</span>${[1, 2.5, 5].map((a) => btn(numberKg(a), () => (d.steps[x.name] = a), step === a ? "on" : "")).join("")}</div>
- <label class="liveReps">Ripetizioni effettive<input id="rep" type=number min=0 placeholder="${esc(x.sequence?.[n] ?? x.reps)}" value="${esc(x.rep)}"></label><label>Note<input id="memo" value="${esc(x.memo)}"></label>${chart(records)}${records.length ? `<details><summary>Ultime sessioni</summary>${summary(x.name, s.day)}</details>` : ""}</section>
+ <label class="liveReps">Ripetizioni effettive<input id="rep" type=number min=0 placeholder="${esc(x.sequence?.[n] ?? x.reps)}" value="${esc(x.rep)}"></label><label>Note<input id="memo" value="${esc(x.memo)}"></label>${chart(records)}${records.length ? `<details><summary>Ultime sessioni</summary>${summary(x.name, records[0]?.day ?? s.day)}</details>` : ""}</section>
  <div class="sticky"><div class="row"><strong id="timer"></strong>${btn(
    s.paused != null ? "Riprendi" : "Pausa",
    () => {
@@ -569,6 +571,13 @@ function tick() {
 setInterval(tick, 500);
 document.addEventListener("visibilitychange", tick);
 document.oninput = (e) => {
+  const meta=e.target.dataset.planMeta;
+  if(meta==="planName"||meta==="releaseDate"){
+    const index=e.target.dataset.planIndex;
+    const target=index===""?draftMeta:incoming?.[Number(index)];
+    if(target)target[meta]=e.target.value;
+    return;
+  }
   if (e.target.id === "searchFood") {
     const term = e.target.value.toLowerCase().trim();
     for (const label of document.querySelectorAll(".stock label"))
@@ -589,7 +598,7 @@ document.oninput = (e) => {
   if (page === 1 && x && ["kg", "rep", "memo"].includes(id)) {
     if (id === "kg" && $("#draftKg")) {
       const kg = e.target.checkValidity() ? e.target.valueAsNumber : NaN;
-      const before = priorLoads(d.history, d.session, focus)[0]?.sets[
+      const before = trainingPriorLoads(d.history, d.session, focus)[0]?.sets[
         logs(d.session, focus).length
       ];
       $("#draftKg").textContent = numberKg(kg);
@@ -605,15 +614,57 @@ document.oninput = (e) => {
     });
   }
 };
+function planMetadataFields(p, suffix = "") {
+  return `<div class="planMetadata"><label>Nome piano (facoltativo)<input data-plan-meta="planName" data-plan-index="${suffix}" maxlength="80" value="${esc(p.planName || "")}"></label><label>Data di rilascio del PDF<input type="date" data-plan-meta="releaseDate" data-plan-index="${suffix}" value="${esc(validReleaseDate(p.releaseDate))}"></label><small>Verifica la data sul PDF; lascia vuoto se non indicata.</small></div>`;
+}
+function cleanPlanMeta(p) {
+  return {planName: String(p.planName || "").trim().slice(0, 80), releaseDate: validReleaseDate(p.releaseDate)};
+}
+async function dateFromPDF(p) {
+  if (!p.pdf) return detectReleaseDate(p.text);
+  let task;
+  try {
+    const lib = await import("pdfjs-dist");
+    lib.GlobalWorkerOptions.workerSrc = worker;
+    const data = Uint8Array.from(atob(p.pdf.split(",")[1]), c => c.charCodeAt(0));
+    task = lib.getDocument({data, isEvalSupported:false});
+    const document = await task.promise, lines = [];
+    for (let i=1;i<=document.numPages;i++) {
+      const content = await (await document.getPage(i)).getTextContent();
+      lines.push(content.items.map(t=>t.str+(t.hasEOL?"\n":" ")).join(""));
+    }
+    return detectReleaseDate(lines.join("\n"));
+  } catch { return ""; }
+  finally { if(task) await task.destroy().catch(()=>{}); }
+}
+async function editPlanMeta(p) {
+  const dialog=document.createElement("dialog");
+  dialog.className="planMetadataEditor";
+  dialog.innerHTML=`<form method="dialog"><h2>Dati del piano</h2><label>Nome piano<input name="planName" maxlength="80"></label><label>Data di rilascio del PDF<input name="releaseDate" type="date"></label>${p.pdf?'<button type="button" class="detectRelease">Rileva dal PDF</button>':""}<small class="dateStatus">Controlla la data originale prima di salvare.</small><div class="row"><button value="cancel" formnovalidate>Annulla</button><button value="save" class="primary">Salva dati</button></div></form>`;
+  const form=dialog.querySelector("form"), name=form.elements.planName, release=form.elements.releaseDate;
+  name.value=p.planName||"";release.value=validReleaseDate(p.releaseDate);
+  const detect=dialog.querySelector(".detectRelease");
+  if(detect)detect.onclick=async()=>{
+    detect.disabled=true;
+    const value=await dateFromPDF(p);
+    if(value)release.value=value;
+    dialog.querySelector(".dateStatus").textContent=value?"Data trovata: verifica prima di salvare.":"Data non riconosciuta. Inseriscila manualmente dal PDF.";
+    detect.disabled=false;
+  };
+  document.body.append(dialog);
+  await new Promise(resolve=>{dialog.addEventListener("close",resolve,{once:true});dialog.showModal();});
+  if(dialog.returnValue==="save")Object.assign(p,cleanPlanMeta({planName:name.value,releaseDate:release.value}));
+  dialog.remove();
+}
 function archive(k, showActive = true) {
-  return d.plans[k]
-    .slice()
-    .reverse()
-    .map(
-      (p, i) =>
-        `<section>${i ? "Archivio" : "Attiva"} · ${date(p.id)} ${i || showActive ? pdfTools(p, k) : ""}<details><summary>Dettagli</summary><pre>${esc(p.text)}</pre></details></section>`,
-    )
-    .join("");
+  const plans=d.plans[k];
+  if(!plans.length)return "";
+  const card=(p,i)=>{
+    const current=i===plans.length-1, next=plans[i+1];
+    const label=p.planName?.trim() || (k?"Dieta ":"Scheda allenamento ")+(i+1);
+    return `<section class="planArchiveCard"><div class="planArchiveTitle"><b>${esc(label)}</b><small>${current?"Attiva":"Archiviata"}</small></div><small>Rilascio PDF: ${formatReleaseDate(p.releaseDate)||"non indicata"}</small><small>Attivazione: ${date(p.id)}${next?" · fino al "+date(next.id):""}</small><div class="planArchiveActions">${!current||showActive?pdfTools(p,k):""}${btn("Modifica dati",()=>editPlanMeta(p))}</div><details><summary>Dettagli</summary><pre>${esc(p.text)}</pre></details></section>`;
+  };
+  return `<div class="planArchive">${card(plans.at(-1),plans.length-1)}${plans.length>1?`<details class="planOlder"><summary>Archivio ${k?"diete":"schede"} (${plans.length-1})</summary>${plans.slice(0,-1).reverse().map((p,i)=>card(p,plans.length-2-i)).join("")}</details>`:""}</div>`;
 }
 const formats = [
   "Giorno (1–7) | Esercizio | Serie | Ripetizioni | Recupero (s) | Note facoltative",
@@ -706,7 +757,7 @@ function workoutSummary() {
 function editor() {
   if (kind && pdf && dietDraft) return dietReview();
   const recognized = !kind && pdf && draft.includes("[p.");
-  return `<h2>${kind ? "Dieta" : "Allenamento"} · Verifica</h2><label>PDF locale<input type=file accept="application/pdf" id="file"></label><div class="grid">${pdf ? `<section>Pagina ${preview}/${source.length} ${btn("‹", () => (preview = Math.max(1, preview - 1)))}${btn("›", () => (preview = Math.min(source.length, preview + 1)))}<canvas></canvas>${btn("Leggi pagina con OCR", scan)}<small>Il testo riconosciuto si aggiunge alla bozza. Elimina eventuali duplicati.</small></section>` : ""}<section>${recognized ? `<h2>Scheda riconosciuta</h2><p>Apri i giorni rilevati e confrontali con il PDF. Le ripetizioni separate da / seguono i blocchi di tre settimane. SS indica una superserie. NA lascia il timer spento.</p>` : ""}${kind ? "" : `<div id="workout-summary">${workoutSummary()}</div>`}Una riga per voce, separa i campi con |<p>${formats[kind]}</p>${kind ? "Macro in grammi e kcal per porzione. Stesso pasto e gruppo = alternative. Solo dieta giornaliera ripetibile senza vincoli aggiuntivi o frequenze." : ""}
+  return `<h2>${kind ? "Dieta" : "Allenamento"} · Verifica</h2><label>PDF locale<input type=file accept="application/pdf" id="file"></label>${planMetadataFields(draftMeta)}<div class="grid">${pdf ? `<section>Pagina ${preview}/${source.length} ${btn("‹", () => (preview = Math.max(1, preview - 1)))}${btn("›", () => (preview = Math.min(source.length, preview + 1)))}<canvas></canvas>${btn("Leggi pagina con OCR", scan)}<small>Il testo riconosciuto si aggiunge alla bozza. Elimina eventuali duplicati.</small></section>` : ""}<section>${recognized ? `<h2>Scheda riconosciuta</h2><p>Apri i giorni rilevati e confrontali con il PDF. Le ripetizioni separate da / seguono i blocchi di tre settimane. SS indica una superserie. NA lascia il timer spento.</p>` : ""}${kind ? "" : `<div id="workout-summary">${workoutSummary()}</div>`}Una riga per voce, separa i campi con |<p>${formats[kind]}</p>${kind ? "Macro in grammi e kcal per porzione. Stesso pasto e gruppo = alternative. Solo dieta giornaliera ripetibile senza vincoli aggiuntivi o frequenze." : ""}
  ${manual()}<textarea id="draft" rows=11>${esc(draft)}</textarea><small>${source.length ? "Testo non verificato. Correggi ordine, omissioni e formato. Per le scansioni usa OCR." : "Inserimento manuale disponibile."}</small><small id="verify"></small><label><input id="ok" type=checkbox> Ho verificato ogni riga e tutti i vincoli del piano.</label>${btn(
    "Conferma e attiva",
    () => {
@@ -715,13 +766,13 @@ function editor() {
      if (!kind && d.session)
        throw Error("Concludi la sessione prima di cambiare scheda");
      if (kind) stash();
-     d.plans[kind].push({ id: now(), pdf, text: draft, rows });
+     d.plans[kind].push({ ...cleanPlanMeta(draftMeta), id: now(), pdf, text: draft, rows });
      if (!kind) d.block = 0;
      if (kind) {
        d.menu = [];
        d.cart = {};
      }
-     draft = pdf = "";
+     draft = pdf = ""; draftMeta = {};
      source = [];
      go(kind + 1);
    },
@@ -764,6 +815,7 @@ async function readPDF(file, type) {
   });
   doc = nextDoc;
   source = lines;
+  draftMeta = {releaseDate: detectReleaseDate(lines.join("\n"))};
   kind = type;
   go(5);
   const clean = type ? dietText(pages) : "";
@@ -1011,7 +1063,7 @@ function nutrition() {
       "Inserisci dieta",
       () => {
         kind = 1;
-        draft = pdf = "";
+        draft = pdf = ""; draftMeta = {};
         source = [];
         go(5);
       },
@@ -1406,7 +1458,7 @@ function more() {
       (label, k) =>
         btn(label, () => {
           kind = k;
-          draft = pdf = "";
+          draft = pdf = ""; draftMeta = {};
           source = [];
           go(5);
         }) + archive(k),
@@ -1709,6 +1761,7 @@ async function scan(button) {
     const { data } = await reader.recognize(canvas);
     if (!data.text.trim())
       throw Error("Nessun testo rilevato. Puoi trascriverlo manualmente.");
+    if (!draftMeta.releaseDate) draftMeta.releaseDate = detectReleaseDate(data.text);
     draft = ($("#draft").value.trim() + "\n" + data.text.trim()).trim();
   } finally {
     button.textContent = "Leggi pagina con OCR";
@@ -1812,12 +1865,13 @@ async function loadPlans(box) {
           for (const item of group.flat())
             if (!item.name || !Number.isFinite(item.qty) || item.qty <= 0)
               throw Error("Quantità o alimento non valido");
+  for (const p of pair) Object.assign(p, cleanPlanMeta({...p, releaseDate:validReleaseDate(p.releaseDate)||await dateFromPDF(p)}));
   incoming = pair;
   go(6);
   render();
 }
 function reviewPlans() {
-  return `<h2>Verifica i due piani</h2><p>Apri gli originali e confronta le voci prima di attivarli. I piani precedenti resteranno in archivio. Il nuovo piano sostituirà il menu e la lista della spesa.</p>${incoming.map((p, i) => `<section><h2>${i ? "Alimentazione" : "Allenamento · " + trainingDays(p.rows).length + " gg · " + p.rows.length + " esercizi"}</h2>${pdfTools(p, i)}<p>${esc(p.info)}</p><details><summary>Controlla dati estratti</summary><pre>${esc(p.text)}</pre></details><label><input id="confirm${i}" type=checkbox> Ho verificato questo piano</label></section>`).join("")}${btn(
+  return `<h2>Verifica i due piani</h2><p>Apri gli originali e confronta le voci prima di attivarli. I piani precedenti resteranno in archivio. Il nuovo piano sostituirà il menu e la lista della spesa.</p>${incoming.map((p, i) => `<section><h2>${i ? "Alimentazione" : "Allenamento · " + trainingDays(p.rows).length + " gg · " + p.rows.length + " esercizi"}</h2>${pdfTools(p, i)}${planMetadataFields(p,String(i))}<p>${esc(p.info)}</p><details><summary>Controlla dati estratti</summary><pre>${esc(p.text)}</pre></details><label><input id="confirm${i}" type=checkbox> Ho verificato questo piano</label></section>`).join("")}${btn(
     "Attiva i due piani",
     () => {
       if (!$("#confirm0").checked || !$("#confirm1").checked)
@@ -1827,7 +1881,7 @@ function reviewPlans() {
         incoming.every((p, i) => active(i)?.text === p.text) &&
         incoming.some((p, i) => !active(i).pdf)
       ) {
-        incoming.forEach((p, i) => (active(i).pdf = p.pdf));
+        incoming.forEach((p, i) => {active(i).pdf=p.pdf;if(p.releaseDate)active(i).releaseDate=p.releaseDate;if(p.planName)active(i).planName=p.planName;});
         incoming = null;
         go(0);
         return;
@@ -1836,7 +1890,7 @@ function reviewPlans() {
         throw Error("Questi piani sono già attivi");
       const id = now();
       stash();
-      incoming.forEach((p, i) => d.plans[i].push({ ...p, id }));
+      incoming.forEach((p, i) => d.plans[i].push({ ...p, ...cleanPlanMeta(p), id }));
       d.menu = [];
       d.cart = {};
       d.block = 0;
@@ -1911,7 +1965,7 @@ function choicePicker(x, guided = false) {
 }
 let dietDraft = false;
 function dietReview() {
-  return `<h2>Dieta · Verifica</h2><label>PDF locale<input type=file accept="application/pdf" id="file"></label><div class="grid dietReview">
+  return `<h2>Dieta · Verifica</h2><label>PDF locale<input type=file accept="application/pdf" id="file"></label>${planMetadataFields(draftMeta)}<div class="grid dietReview">
  <section><div class="row">${btn("‹", () => (preview = Math.max(1, preview - 1)))}Pagina ${preview} di ${source.length}${btn("›", () => (preview = Math.min(source.length, preview + 1)))}</div><canvas></canvas></section>
  <section><h2>Piano alimentare</h2><div id="diet-summary"></div>
  <details><summary>Correggi testo estratto</summary><textarea id="draft" rows=11>${esc(draft)}</textarea></details>
@@ -1932,13 +1986,13 @@ function dietReview() {
      )
        return;
      stash();
-     d.plans[1].push({ ...plan, id: now(), pdf, text: draft });
+     d.plans[1].push({ ...plan, ...cleanPlanMeta(draftMeta), id: now(), pdf, text: draft });
      d.menu = [];
      d.cart = {};
      d.free = 0;
      d.swap = false;
      d.offset = 0;
-     draft = pdf = "";
+     draft = pdf = ""; draftMeta = {};
      source = [];
      dietDraft = false;
      go(2);
