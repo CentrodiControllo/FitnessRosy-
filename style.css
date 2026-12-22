@@ -1182,3 +1182,10 @@ header #accountExit{margin:0;min-height:44px;}
 .liveExercise #memo{min-height:42px;margin:2px 0;padding:7px 8px;}
 
 .planMetadata{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:.6rem;margin:.75rem 0}.planMetadata label,.planMetadataEditor label{display:grid;gap:.3rem;min-width:0}.planMetadata input,.planMetadataEditor input{width:100%;min-width:0;box-sizing:border-box}.planMetadata small{grid-column:1/-1}.planArchiveCard{display:grid;gap:.4rem;margin:.5rem 0}.planArchiveTitle,.planArchiveActions{display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap}.planArchiveTitle b{overflow-wrap:anywhere;min-width:0}.planArchiveActions button{font-size:.85rem;padding:.45rem .7rem}.planOlder{margin-top:.7rem}.planMetadataEditor{width:min(90vw,420px);max-width:90vw;box-sizing:border-box;background:#102840;color:#eaf7ff;border:1px solid #4986aa;border-radius:16px;padding:1rem}.planMetadataEditor form{display:grid;gap:.8rem}.planMetadataEditor::backdrop{background:#0009}
+
+/* One compact row; opened notes remain readable at full width. */
+.liveExercise .exerciseHelpRow{--help-ai-width:118px;display:grid;grid-template-columns:minmax(0,1fr) var(--help-ai-width);align-items:start;gap:0 6px;margin:5px 0;min-width:0;}
+.liveExercise .exerciseHelpRow .instructions{grid-area:1/1/2/3;margin:0;min-width:0;overflow-wrap:anywhere;}
+.liveExercise .exerciseHelpRow summary{box-sizing:border-box;width:calc(100% - var(--help-ai-width) - 6px);min-height:36px;font-size:13px;line-height:20px;padding:8px 0;}
+.liveExercise .exerciseHelpRow button[data-fitness-ai],.liveExercise .exerciseHelpRow button[data-rosy-ai]{grid-area:1/2/2/3;align-self:start;justify-self:end;width:100%;min-width:0;min-height:36px;margin:0;box-sizing:border-box;white-space:nowrap;font-size:13px;padding:6px;z-index:1;}
+.liveExercise .exerciseNotesText{padding:5px 0 2px;white-space:pre-line;overflow-wrap:anywhere;}

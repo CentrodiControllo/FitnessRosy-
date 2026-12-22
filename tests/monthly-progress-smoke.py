@@ -26,7 +26,7 @@ const testWorkout=(month,day,id,kg)=>{
 d.history=[testWorkout(10,20,'prior',20),...Array.from({length:12},(_,i)=>testWorkout(11,i+1,'test-'+i,25+i))];
 if(new URLSearchParams(location.search).has("live")) {
  const old=d.history.at(-1); old.items[0].count=3; old.log.push({i:0,kg:0,rep:8,time:old.finish},{i:0,kg:0,rep:8,time:old.finish});
- d.session={id:"synthetic-live",day:1,trainingWeek:7,version:1,start:Date.now(),end:0,log:[],items:[{name:"Test panca",count:3,reps:"10",rest:60}]};
+ d.session={id:"synthetic-live",day:1,trainingWeek:7,version:1,start:Date.now(),end:0,log:[],items:[{name:"Test panca",count:3,reps:"10",rest:60,notes:"Nota di prova: esegui il movimento con controllo."}]};
 }
 if(new URLSearchParams(location.search).has("moved")) {
  d.session={id:"synthetic-moved",day:3,version:2,start:Date.now(),end:0,log:[],items:[{name:"Test panca",count:3,reps:"10",rest:60}]};
@@ -102,6 +102,20 @@ if(new URLSearchParams(location.search).has("archive")) {
             expect(page.locator("header #restCustomize")).to_be_visible()
             expect(page.locator(".sessionHead .restAlert")).to_have_count(0)
             expect(page.locator(".liveExercise #kg")).to_be_visible()
+            help_row=page.locator(".exerciseHelpRow")
+            note=help_row.locator("summary")
+            ai=help_row.get_by_role("button",name="Spiegazione IA")
+            for width in [320,360,740]:
+                page.set_viewport_size({"width":width,"height":740})
+                n,b=note.bounding_box(),ai.bounding_box()
+                assert n["x"]+n["width"]<=b["x"]+1, "Notes collide with AI button"
+                assert abs((n["y"]+n["height"]/2)-(b["y"]+b["height"]/2))<=2, "Notes and AI not aligned"
+                assert b["x"]+b["width"]<=width, "AI button clipped"
+                note.click()
+                expect(help_row.locator(".exerciseNotesText")).to_be_visible()
+                assert help_row.locator(".exerciseNotesText").bounding_box()["width"]>=n["width"]+b["width"]-2
+                note.click()
+            page.set_viewport_size({"width":360,"height":740})
             page.locator("#restCustomize").click()
             expect(page.locator("#restPermissionStatus")).to_be_visible()
             page.locator("#messageEditor input[maxlength]").fill("Test recupero")

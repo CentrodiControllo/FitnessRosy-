@@ -53,3 +53,5 @@ Il peso impostato manualmente in un esercizio diventa proposta delle serie succe
 
 ### Archivio schede e diete
 Data di rilascio PDF distinta dalla data di attivazione, modificabile; vecchi piani conservati. Nel nuovo allenamento, se l'esercizio ha lo stesso nome, si recuperano anche i carichi registrati in un altro giorno (senza confondere esercizi duplicati). Il giorno di origine è indicato.
+
+- Interfaccia allenamento: Note e tecnica e Spiegazione IA affiancate; note aperte a tutta larghezza.
