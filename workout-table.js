@@ -72,7 +72,7 @@ export function workoutTable(pages) {
       (second ?? item).y + 1000,
     );
     const cells = tokens
-      .filter((t) => t.y >= item.y - 6 && t.y < stop && !titles.some(title => Math.abs(title.y - t.y) < 3))
+      .filter((t) => t.y >= item.y - 6 && t.y < stop && !titles.some(title => Math.abs(title.y - t.y) < 3) && !/^\d{1,2} \p{L}+ \d{4}$/u.test(t.text))
       .sort(byLine);
     const column = (lo, hi) =>
       cells
@@ -110,6 +110,7 @@ export function workoutTable(pages) {
     const blocks = scheme.match(
       /^sett\.1\.2\.3\.(\d+)x(\d+)sett\.4\.5\.6\.\1x(\d+)sett\.7\.8\.9\.\1x(\d+)$/,
     );
+    const cluster = scheme.match(/^(\d+)x\((\d+)x(\d+)\)$/);
     const sequence = scheme.match(/^(\d+)x(\d+)poi(\d+)x(\d+)$/);
     const plain = scheme.match(
       /^(\d+)x(\d+(?:-\d+)?(?:’’|″)?(?:xlato)?)(?:\+(\d+))?$/,
@@ -125,7 +126,9 @@ export function workoutTable(pages) {
         ...Array(+sequence[3]).fill(sequence[4]),
       ];
       add(item, reps.length, reps.join(", "), seconds);
-    } else if (plain && !plain[3])
+    } else if (cluster && cluster.slice(1).every(n => Number(n) > 0 && Number(n) <= 100))
+      add(item, cluster[1], cluster[2] + "×" + cluster[3], seconds, "Serie composta: registra un blocco completo per serie; segui recuperi e ripetizioni nelle note del PDF. ");
+    else if (plain && !plain[3])
       add(
         item,
         plain[1],

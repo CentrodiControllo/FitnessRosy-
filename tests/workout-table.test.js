@@ -33,3 +33,21 @@ test("una o più giornate, anche su pagine separate", () => {
   assert.equal(workoutTable([page("Giorno 8")]),null);
   assert.equal(workoutTable([page("Giorno 1"),[[15,30,"Giorno 2"]]]),null);
 });
+
+test("imports composed sets as complete blocks without changing the source target", () => {
+  const page = [
+    [20, 40, "Giorno 1:"], [15, 60, "Esercizio"], [150, 60, "Set x Rip"], [240, 60, "Rec"], [300, 60, "Note:"],
+    [15, 90, "Demo cluster"], [150, 87, "2x (5x5)"], [240, 87, "Max 3’"], [300, 87, "Recuperi interni come da PDF."],
+    [15, 140, "Demo A"], [15, 155, "SS"], [150, 146, "4x8"], [240, 137, "90’’"]
+  ];
+  const next = [[400, 10, "16 dicembre 2026"], [15, 35, "Demo B"], [300, 35, "Note del secondo esercizio"]];
+  const rows = workoutTable([page, next]).split("\n").map(line => line.split(" | "));
+  assert.equal(rows.length, 3);
+  assert.deepEqual(rows[0].slice(0, 5), ["1", "Demo cluster", "2", "5×5", "180"]);
+  assert.match(rows[0][5], /blocco completo/);
+  assert.equal(rows[1][4], "NA");
+  assert.equal(rows[2][4], "90");
+  assert.doesNotMatch(rows[2][5], /dicembre 2026/);
+  assert.equal(exerciseFields(rows[2][3], rows[2][5]).pair, -1);
+  assert.equal(workoutTable([page.map(row => row[2] === "2x (5x5)" ? [row[0], row[1], "0x(5x5)"] : row), next]), null);
+});

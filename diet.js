@@ -44,11 +44,12 @@ function food(name, qty, unit = "g", state = "come da piano") {
 function ingredient(value) {
   let s = value.trim().replace(/^un uovo$/i, "1 uovo");
   const state = s.match(/\((peso da [^)]+)\)/i)?.[1];
-  const limit = s.match(/max\s*\d+\s*kcal\/100g/i)?.[0];
+  const limit = s.match(/max\s*\d+\s*kcal\/100g/i)?.[0] || s.match(/\((\d+\s*kcal)\)/i)?.[1];
   s = s
     .replace(/\s*\((?:peso da|max\s*\d|es\.?|[0-9])[^)]*\)/gi, "")
     .replace(/\s+es\.\s*https?:\/\/\S+/gi, "")
     .trim();
+  if (/q\.\s*b\.|quanto basta/i.test(s)) throw Error("Quantità da verificare");
   if (/massimo \d+\s*kcal/i.test(s)) return food(s, 1, "porzione");
   let m = s.match(/^(.+?)\s*(\d+)\s*(g|pz)$/i);
   if (m)
@@ -62,17 +63,47 @@ function ingredient(value) {
   if (m) return food(m[3], m[1], m[2].trim() ? "g" : "pz", state);
   throw Error("Quantità o unità da controllare per " + s);
 }
+// Parentheses may contain preparation instructions and quantities; do not
+// interpret their conjunctions as separate foods.
+function splitOutside(text, separator) {
+  let depth = 0, start = 0;
+  const parts = [];
+  for (let i = 0; i < text.length; i++) {
+    if (text[i] === "(") depth++;
+    else if (text[i] === ")") depth = Math.max(0, depth - 1);
+    else if (!depth) {
+      const match = text.slice(i).match(separator);
+      if (match) {
+        parts.push(text.slice(start, i));
+        i += match[0].length - 1;
+        start = i + 1;
+      }
+    }
+  }
+  parts.push(text.slice(start));
+  return parts;
+}
 function alternatives(s, warnings) {
-  const pieces = s
+  // A q.b. option has no documented numeric quantity. Preserve it as a
+  // single review warning rather than deriving a quantity from another food.
+  if (/q\.\s*b\.|quanto basta/i.test(s)) {
+    warnings.push(s.trim());
+    return [];
+  }
+  // An energy-limited snack and its examples are one option, not unrelated
+  // choices with the constraint detached.
+  const limited = s.match(/^(.*?)\s+o\s+((?:uno?\s+)?snack\s+da\s+massimo\s+\d+\s*kcal.*)$/i);
+  if (limited) return [...alternatives(limited[1], warnings), ingredient(limited[2])];
+  const pieces = splitOutside(s
     .replace(/\(\s*es\s*\.[^)]*\)/gi, "")
     .replace(/\(max[^)]*\)/gi, (m) => m.replace(/ o /g, " / "))
-    .split(/\s+o\s+/);
+    , /^\s+o\s+/i);
   const shared = pieces.at(-1).match(/\s+(\d+\s*g)$/i)?.[1];
   return pieces.flatMap((piece) => {
     try {
       return [ingredient(piece)];
     } catch (error) {
-      if (shared && !/\d/.test(piece))
+      if (shared && !/\d|q\.\s*b\.|quanto basta/i.test(piece))
         return [ingredient(piece + " " + shared)];
       warnings.push(piece);
       return [];
@@ -82,19 +113,21 @@ function alternatives(s, warnings) {
 function choices(s, warnings) {
   const options = s
     .replace(/\s*\*vedi.*/i, "")
+    .replace(/\s*OPPURE\s+Vedi le alternative.*$/i, "")
     .replace(/\(ALTERNATIVE:\s*/i, " OPPURE ")
     .replace(/\)$/, (x) => (/ALTERNATIVE:/.test(s) ? "" : x));
-  return options
-    .split(/OPPURE/)
+  return splitOutside(options, /^OPPURE/i)
     .filter((v) => v.trim())
     .flatMap((part) => {
-      const pieces = part.trim().split(/\s*\+\s*/);
+      const pieces = splitOutside(part.trim(), /^\s*\+\s*/);
       if (pieces.length === 1) return alternatives(pieces[0], warnings);
-      const base = pieces.slice(0, -1).map(ingredient);
-      return alternatives(pieces.at(-1), warnings).map((item) => [
-        ...base,
-        item,
-      ]);
+      try {
+        const base = pieces.slice(0, -1).map(ingredient);
+        return alternatives(pieces.at(-1), warnings).map((item) => [...base, item]);
+      } catch {
+        warnings.push(part.trim());
+        return [];
+      }
     });
 }
 function sections(lines) {
@@ -111,7 +144,7 @@ function sections(lines) {
       continue;
     }
     const header = line.match(
-      /^(Colazione|Spuntino \d+|Pranzo|Cena)(?: \([^)]*\))?\s*:/i,
+      /^(Colazione|Spuntino \d+|Pranzo|Cena)(?: \([^)]*\))?\s*(?::|$)/i,
     );
     if (header) {
       const name = header[1];
@@ -121,7 +154,7 @@ function sections(lines) {
     } else if (!groups) continue;
     else if (line === "OPPURE") groups.push([]);
     else if (line.startsWith("•")) groups.at(-1).push(line.slice(1).trim());
-    else if (/^(?:Esempio di|PER QUALSIASI)/i.test(line)) groups = null;
+    else if (/^(?:Esempio di|PER QUALSIASI|Di seguito ti riporto)/i.test(line)) groups = null;
     else if (groups.at(-1).length && !/^[([]/.test(line))
       groups.at(-1)[groups.at(-1).length - 1] += " " + line;
   }
@@ -136,7 +169,7 @@ export function parseDiet(text) {
   const specialStart = lines.findIndex((l) =>
     /^Piano alimentare con pasto libero/i.test(l),
   );
-  const base = lines[table - 1]?.match(/ALTERNATIVE AI\s*(\d+)\s*G DI POLLO/i);
+  const base = lines[table - 1]?.match(/ALTERNATIVE\s+(?:AI|A)\s*(\d+)\s*G\s+DI\s+(?:PETTO\s+DI\s+)?POLLO/i);
   if (table < 1 || specialStart <= table || !base)
     throw Error("Tabella delle alternative o giornata libera non riconosciuta");
   const warnings = [];
@@ -169,8 +202,8 @@ export function parseDiet(text) {
             /^petto di pollo/i.test(list[0].name) &&
             list[0].qty === Number(base[1])
           ) {
-            if (/del pranzo/i.test(line)) {
-              const lunch = target.Pranzo?.[0].find(
+            if (/del pranzo|degli altri giorni/i.test(line)) {
+              const lunch = (/degli altri giorni/i.test(line) ? normal : target).Pranzo?.[0].find(
                 (g) => g[0].name === list[0].name && g[0].qty === list[0].qty,
               );
               if (!lunch) throw Error("Controlla il rinvio al pranzo");
@@ -195,7 +228,7 @@ export function parseDiet(text) {
         throw Error("Manca " + name);
     }
   }
-  if (!normal["Spuntino 3"]?.length || special.Cena.length)
+  if (special.Cena.length)
     throw Error("Controlla spuntini e pasto libero");
   const info =
     lines
@@ -219,7 +252,7 @@ export function parseDiet(text) {
       "Spuntino 2",
       "Cena",
       "Spuntino 3",
-    ].map((name) => [name, normal[name]]),
+    ].filter(name => normal[name]).map((name) => [name, normal[name]]),
   );
   return {
     normal: ordered,

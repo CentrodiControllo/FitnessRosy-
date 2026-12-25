@@ -51,3 +51,42 @@ test("rebuilds split PDF lines in reading order", () => {
     ["Latte", "Kiwi"],
   );
 });
+
+test("recognizes the revised protein table, optional headings and no mandatory third snack", () => {
+  const revised = `VERDURE: Note del piano
+Colazione:
+• Latte 100g
+• Cereali 30g o snack da massimo 200kcal es. 1 esempio o 2 esempi
+Spuntino 1:
+• Confettura q.b. OPPURE Mela 80g
+Pranzo:
+• Petto di pollo 100g OPPURE Legumi 90g (peso da cotti o in scatola) *vedi altre alternative
+Spuntino 2:
+• Yogurt 120g
+Cena:
+• Petto di pollo 100g OPPURE Vedi le alternative del pranzo o in tabella
+*Alternative a 100g di petto di pollo
+CATEGORIA ALIMENTO Grammi
+PESCE Orata 125
+Piano alimentare con pasto libero o pizza a cena
+Colazione:
+• Come gli altri giorni
+Spuntino 1 (opzionale)
+• Come gli altri giorni
+Pranzo:
+• Petto di pollo 100g OPPURE *vedi le alternative degli altri giorni
+Spuntino 2 (opzionale) :
+• Come gli altri giorni
+Cena: pasto libero
+Di seguito ti riporto delle utili informazioni`;
+  const plan = parseDiet(revised);
+  assert.equal(Object.keys(plan.normal).length, 5);
+  assert.deepEqual(plan.normal.Cena[0][0], plan.normal.Pranzo[0][0]);
+  assert.deepEqual(plan.special.Pranzo[0][0], plan.normal.Pranzo[0][0]);
+  assert.equal(plan.normal.Pranzo[0][0][1].state, "peso da cotti o in scatola");
+  assert.equal(plan.normal.Colazione[0][1].length, 2);
+  assert.match(plan.normal.Colazione[0][1][1].name, /massimo 200kcal.*esempio/);
+  assert.deepEqual(plan.warnings, ["Confettura q.b."]);
+  assert.match(plan.info, /Spuntino 1 \(opzionale\)/);
+  assert.deepEqual(plan.special.Cena, []);
+});

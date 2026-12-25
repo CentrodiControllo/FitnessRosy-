@@ -57,3 +57,9 @@ Data di rilascio PDF distinta dalla data di attivazione, modificabile; vecchi pi
 - Interfaccia allenamento: Note e tecnica e Spiegazione IA affiancate; note aperte a tutta larghezza.
 
 - Saluto in Home senza emoji: nome predefinito Rosy, con Admin per il ruolo di amministratore; Buongiorno/Buonasera secondo l'ora. Il nome personalizzato resta modificabile.
+
+
+### Compatibilità importazione PDF — 25/12/2026
+- Allenamento: riconosciuti schemi di serie composte `2x(5x5)`; ogni blocco corrisponde a una serie registrabile, con obiettivo e recuperi interni nelle note originali. Riconoscimento delle superserie mantenuto anche tra pagine; escluse le date di intestazione dalle note.
+- Dieta: supporto a intestazioni aggiornate della tabella, rinvii alle alternative già presenti, spuntini opzionali senza due punti e assenza di terzo spuntino. Le quantità non definite vengono segnalate per verifica; non vengono inventate. Verificare sempre PDF e bozza prima dell'attivazione.
+- Test automatici aggiunti per entrambe le variazioni. Backup codice e pubblicazione: `backup-import-pdf-20261225` e `backup-pubblicazione-import-pdf-20261225`.
