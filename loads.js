@@ -39,23 +39,21 @@ export function proposedLoad(draft, done, previous = []) {
   return last.kg;
 }
 
- // Training suggestions may follow an identical exercise to another day.
- // Keep same-plan/same-day history preferred; don't confuse repeated names.
+// Prefer the same exercise on the same scheduled day, even across plans.
+// Cross-day suggestions are a last resort and are explicitly labelled.
 export function trainingPriorLoads(history, session, index, limit=6) {
   const past=history.filter(h=>!h.trial&&h!==session&&(!session.id||h.id!==session.id)).slice().sort((a,b)=>a.finish-b.finish);
   const preferred=priorLoads(past.filter(h=>h.version===session.version),session,index,limit);
   if(preferred.length)return preferred.map(r=>({...r,day:session.day}));
+  const sameDay=priorLoads(past,session,index,limit);
+  if(sameDay.length)return sameDay.map(r=>({...r,day:session.day}));
   const name=session.items[index].name;
-  const unique=session.items.filter(x=>x.name===name).length===1;
+  if(session.items.filter(x=>x.name===name).length!==1)return [];
   for(const record of past.slice().reverse()){
-    if(record.day===session.day){
-      if(priorLoads([record],session,index,1).length)
-        return priorLoads(past,session,index,limit).map(r=>({...r,day:session.day}));
-    }else if(unique&&record.items.filter(x=>x.name===name).length===1){
-      const i=record.items.findIndex(x=>x.name===name);
-      const sets=record.log.filter(l=>l.i===i);
-      if(sets.length)return [{finish:record.finish,sets,day:record.day,crossDay:true}];
-    }
+    if(record.day===session.day||record.items.filter(x=>x.name===name).length!==1)continue;
+    const i=record.items.findIndex(x=>x.name===name);
+    const sets=record.log.filter(l=>l.i===i);
+    if(sets.length)return [{finish:record.finish,sets,day:record.day,crossDay:true}];
   }
   return [];
 }

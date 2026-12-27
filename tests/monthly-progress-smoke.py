@@ -31,6 +31,11 @@ if(new URLSearchParams(location.search).has("live")) {
 if(new URLSearchParams(location.search).has("moved")) {
  d.session={id:"synthetic-moved",day:3,version:2,start:Date.now(),end:0,log:[],items:[{name:"Test panca",count:3,reps:"10",rest:60}]};
 }
+if(new URLSearchParams(location.search).has("dayload")) {
+ const day=Number(new URLSearchParams(location.search).get("dayload"));
+ d.history=[{...testWorkout(11,1,"pressa-1",50),version:1,day:1},{...testWorkout(11,2,"pressa-3",40),version:1,day:3}];
+ d.session={id:"synthetic-dayload",day,version:2,start:Date.now(),end:0,log:[],items:[{name:"Test panca",count:3,reps:"10",rest:60}]};
+}
 if(new URLSearchParams(location.search).has("archive")) {
  delete d.session;
  d.plans[0]=[{id:+new Date(2026,11,1),releaseDate:"2026-11-29",planName:"Piano precedente",text:"Test",rows:[{day:1,name:"Test panca",count:3,reps:"10",rest:60}]},{id:+new Date(2026,11,12),releaseDate:"2026-12-10",planName:"Piano nuovo",text:"Test",rows:[{day:3,name:"Test panca",count:3,reps:"10",rest:60}]}];
@@ -167,6 +172,11 @@ if(new URLSearchParams(location.search).has("cycle")) {
             page.get_by_role("button",name="Allenamento",exact=True).click()
             expect(page.locator("#kg")).to_have_value("36")
             expect(page.locator(".liveExercise .loads>small")).to_contain_text("Giorno 1 (altro giorno)")
+            for day,kg in [(1,"50"),(3,"40")]:
+                page.goto("http://127.0.0.1:4186/?dayload="+str(day))
+                page.get_by_role("button",name="Allenamento",exact=True).click()
+                expect(page.locator("#kg")).to_have_value(kg)
+                expect(page.locator(".liveExercise .loads>small")).not_to_contain_text("(altro giorno)")
             page.goto("http://127.0.0.1:4186/?archive=1")
             page.get_by_role("button",name="Allenamento",exact=True).click()
             current=page.locator(".planArchiveCard").first
@@ -187,8 +197,15 @@ if(new URLSearchParams(location.search).has("cycle")) {
             expect(panel).to_contain_text("2/3 giorni")
             for width in [320,360,740]:
                 page.set_viewport_size({"width":width,"height":740})
-                title=panel.locator(".cycleTitle").bounding_box()
-                close=panel.get_by_role("button",name="Chiudi settimana").bounding_box()
+                expect(panel.locator(".cycleTitle")).to_be_visible()
+                expect(panel.get_by_role("button",name="Chiudi settimana")).to_be_visible()
+                title,close=page.wait_for_function("""() => {
+                  const panel=document.querySelector('main .cyclePanel');
+                  const title=panel?.querySelector('.cycleTitle'), close=panel?.querySelector('.cycleClose');
+                  if(!title || !close) return false;
+                  const rects=[title,close].map(e=>{const r=e.getBoundingClientRect();return {x:r.x,width:r.width};});
+                  return rects.every(r=>r.width>0) ? rects : false;
+                }""").json_value()
                 assert title["x"]+title["width"]<=close["x"]+1
                 assert close["x"]+close["width"]<=width
                 assert page.evaluate("document.documentElement.scrollWidth <= innerWidth+1")
