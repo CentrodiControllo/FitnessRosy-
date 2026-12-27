@@ -137,3 +137,15 @@ test("Non duplica due avvii sovrapposti, conserva ripetizioni distinte", () => {
   r.history[0].start = 42;
   assert.equal(reconcile(b, l, r).history.length, 2);
 });
+
+test("manual week closure syncs independently of a workout and detects conflicting closures", () => {
+  const b=fresh(), l=structuredClone(b), r=structuredClone(b);
+  l.weekClosures={"1":[20]};
+  r.steps={Squat:5};
+  assert.deepEqual(reconcile(b,l,r).weekClosures,{"1":[20]});
+  assert.deepEqual(reconcile(b,l,r).steps,{Squat:5});
+  r.weekClosures={"2":[30]};
+  assert.deepEqual(reconcile(b,l,r).weekClosures,{"1":[20],"2":[30]});
+  r.weekClosures={"1":[30]};
+  assert.throws(()=>reconcile(b,l,r),Ambiguous);
+});

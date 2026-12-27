@@ -9,6 +9,7 @@ import { validReleaseDate, detectReleaseDate, formatReleaseDate } from "./plan-d
 import { trainingPriorLoads, priorLoads, difference, proposedLoad, validLoad } from "./loads.js";
 import { pdfTools } from "./pdf-reader.js";
 import { currentWeek, localDay } from "./weeks.js";
+import { trainingCycles, manualCycleClose } from "./training-cycles.js";
 import {
   menuFor,
   generateMenu,
@@ -130,11 +131,33 @@ function week(t) {
   a.setDate(a.getDate() - ((a.getDay() + 6) % 7));
   return +a;
 }
+function cycleState(plan = active(0)) {
+  return trainingCycles(plan, d.history, d.weekClosures);
+}
+function closeTrainingCycle() {
+  if (d.session) throw Error("Concludi la sessione prima di chiudere la settimana.");
+  const plan = active(0), c = cycleState(plan);
+  if (!c.current.workouts) return;
+  if (!confirm("Chiudere la settimana " + c.current.number + " con " + c.current.days.length + "/" + c.schedule.length + " giorni completati? Gli allenamenti restano nello storico.")) return;
+  d.weekClosures = manualCycleClose(plan, d.history, d.weekClosures, now());
+}
+function cycleHistory(plan = active(0), archived = false) {
+  const c = cycleState(plan);
+  const list = [...c.closed, ...(archived && c.current.workouts ? [c.current] : [])].reverse();
+  if (!list.length) return "";
+  return `<details class="cycleLog"><summary>Storico settimane · ${list.length}</summary><div class="cycleHistoryList">${list.map(w =>
+    `<div class="cycleHistoryRow"><span>Sett. ${w.number}</span><b>${w.days.length}/${c.schedule.length}</b><small>${w.kind === "complete" ? "Completa" : w.kind === "manual" ? "Incompleta" : "Non conclusa"}${w.workouts > w.days.length ? " · +" + (w.workouts - w.days.length) + " extra" : ""}</small></div>`).join("")}</div></details>`;
+}
+function cycleSummary(c, showHistory = false, showDays = false) {
+  if (!c.schedule.length) return "";
+  const w = c.current;
+  const extra = w.workouts - w.days.length;
+  return `<div class="cyclePanel"><div class="cycleHead"><div class="cycleTitle"><b>Settimana ${w.number}</b><small>${w.days.length}/${c.schedule.length} giorni${extra ? " · +" + extra + " extra" : ""}</small></div>${w.workouts && !d.session ? `<button type="button" class="cycleClose" data-i="${actions.push(closeTrainingCycle)-1}" aria-label="Chiudi settimana">Chiudi</button>` : ""}</div><progress aria-label="Giorni completati nella settimana" max="${c.schedule.length}" value="${w.days.length}"></progress>${showDays ? `<div class="cycleDays">${c.schedule.map(day=>`<small class="${w.days.includes(day) ? "dayDone" : ""}">${w.days.includes(day) ? "✓" : "○"} G${day}</small>`).join("")}</div>` : ""}${showHistory ? cycleHistory() : ""}</div>`;
+}
 function days() {
   if (!active(0)) return btn("Importa scheda", () => startDay(), "primary");
-  return trainingDays(active(0).rows)
-    .map((day) => btn("Giorno " + day, () => startDay(day)))
-    .join("");
+  const c=cycleState();
+  return c.schedule.map(day => btn("Giorno " + day, () => startDay(day), c.current.days.includes(day) ? "cycleDayDone" : "")).join("");
 }
 function startDay(day) {
   if (d.session) return go(1);
@@ -186,20 +209,9 @@ import {
 } from "lucide";
 const icon = (a) => createElement(a).outerHTML;
 function home() {
-  const monday = week(now());
-  const plan = active(0);
-  const schedule = trainingDays(plan?.rows);
-  const done = new Set(d.history
-    .filter(h => h.version === plan?.id && week(h.finish) === monday &&
-      schedule.includes(h.day) && !h.trial)
-    .map(h => h.day));
-  const nextDay = !d.session && done.size && schedule.find(day => !done.has(day));
-  const goal = schedule.length
-    ? `<small>Da lunedì</small><b>${done.size} di ${schedule.length} completati</b>
-       <progress max="${schedule.length}" value="${done.size}"></progress>
-       <div class="row">${schedule.map(day =>
-         `<small>${done.has(day) ? "🟢" : "○"} Giorno ${day}</small>`).join("")}</div>`
-    : "<p>Carica la scheda per vedere quante giornate prevede.</p>";
+  const c = cycleState();
+  const nextDay = !d.session && c.current.days.length && c.schedule.find(day => !c.current.days.includes(day));
+  const goal = c.schedule.length ? cycleSummary(c, false, true) : "<p>Carica la scheda per vedere quante giornate prevede.</p>";
   const shopping = unique(d.menu.filter((x) => !x.free).map(foodKey));
   const check = d.checks.at(-1);
   const last = d.history.at(-1);
@@ -212,7 +224,7 @@ function home() {
   return `${last && last === justFinished && !d.session ? workoutRecap(last) : ""}<div class="welcome"><h1>${new Date().getHours() < 18 ? "Buongiorno" : "Buonasera"}${cloud.admin ? ", Admin" : ", " + esc(d.nickname?.trim() || "Rosy")}.</h1>Pronta per il tuo allenamento?</div>
  ${!active(0) && !active(1) ? planInput() : ""}<div class="board"><section class="lift"><h2>${icon(Dumbbell)} Allenamento di oggi</h2>
  ${d.session ? `<b>Giorno ${esc(d.session.day)}</b>${btn("Riprendi allenamento", () => go(1), "primary")}` : `<p>${active(0) ? "Scegli il giorno" : "Importa la scheda per iniziare"}</p>${blockPicker()}<div class="day">${days()}</div>`}${pdfTools(active(0), 0)}</section>
- <section><h2>${icon(CalendarDays)} Obiettivo settimanale</h2>${goal}${
+ <section class="cycleHome">${goal}${
    nextDay
      ? btn("Continua · Giorno " + nextDay, () => startDay(nextDay), "primary")
      : ""
@@ -328,6 +340,8 @@ function chart(records) {
 }
 let justFinished;
 function workoutRecap(s) {
+  const completedCycle = cycleState().closed.at(-1);
+  const cycleNote = completedCycle?.kind === "complete" && completedCycle.closedAt === s.finish ? " · Settimana " + completedCycle.number + " completata" : "";
   const counts = { up: 0, down: 0, same: 0 };
   const cards = s.items
     .map((x, i) => {
@@ -341,7 +355,7 @@ function workoutRecap(s) {
       return `<details><summary>${esc(x.name)} · ${numberKg(Math.max(...done.map((l) => l.kg)))} kg max</summary>${exerciseGraph(s,i)}${loadTable(x, done, past)}</details>`;
     })
     .join("");
-  return `<section class="workoutRecap"><h2>Allenamento completato</h2><small>Giorno ${esc(s.day)} · ${s.log.length} serie · ${date(s.finish)}</small>
+  return `<section class="workoutRecap"><h2>Allenamento completato</h2><small>Giorno ${esc(s.day)} · ${s.log.length} serie · ${date(s.finish)}${esc(cycleNote)}</small>
   <p>${counts.up + counts.down + counts.same ? `Carico aumentato in ${counts.up} serie, invariato in ${counts.same}, ridotto in ${counts.down}.` : "Prima registrazione. Al prossimo allenamento potrai confrontare i carichi."}</p>
   ${cards}${btn("Chiudi riepilogo", () => {
     justFinished = null;
@@ -417,7 +431,7 @@ function trainingHistory(){
   const open=historyUI.monthOpen.has(g.key)?historyUI.monthOpen.get(g.key):i===0;
   return `<details class="historyMonth" data-history-month="${esc(g.key)}" ${open?"open":""}><summary><b>${esc(g.key==="unknown"?"Data non disponibile":monthName(g.key))}</b><small>${g.count} allenamenti</small></summary><div class="historyMonthBody">${g.visible.map(historyCard).join("")}${g.remaining?`<button type="button" class="historyMore" data-history-more="${esc(g.key)}">Mostra altri ${Math.min(5,g.remaining)} allenamenti · ${g.remaining} rimanenti</button>`:""}${g.visible.length>5?`<button type="button" class="historyMore" data-history-less="${esc(g.key)}">Mostra solo i primi 5</button>`:""}</div></details>`;
  }).join("");
- return `<section id="trainingHistory"><h2>Allenamenti completati</h2><div class="historyFilters">${historySelect("month","Mese",[["","Tutti"],...months.map(k=>[k,monthName(k)])],historyUI.month)}${historySelect("day","Giorno",[["","Tutti"],...days.map(k=>[k,"Giorno "+k])],historyUI.day)}${historySelect("trainingWeek","Settimana scheda",[["","Tutte"],...weeks.map(k=>[k,"Sett. "+k])],historyUI.trainingWeek)}</div>${historyOverview(list,historyUI.month)}<div class="historyList">${cards||"<p>Nessun allenamento per questi filtri.</p>"}</div></section>`;
+ return `<section id="trainingHistory"><h2>Allenamenti completati</h2><div class="historyFilters">${historySelect("month","Mese",[["","Tutti"],...months.map(k=>[k,monthName(k)])],historyUI.month)}${historySelect("day","Giorno",[["","Tutti"],...days.map(k=>[k,"Giorno "+k])],historyUI.day)}${historySelect("trainingWeek","Progressione scheda",[["","Tutte"],...weeks.map(k=>[k,"Sett. "+k])],historyUI.trainingWeek)}</div>${historyOverview(list,historyUI.month)}<div class="historyList">${cards||"<p>Nessun allenamento per questi filtri.</p>"}</div></section>`;
 }
 document.addEventListener("click",({target})=>{
  const more=target.closest?.("[data-history-more],[data-history-less]");
@@ -451,7 +465,7 @@ document.addEventListener("change",({target})=>{
 function train() {
   const s = d.session;
   if (!s)
-    return `<section>${active(0) ? "Seleziona il giorno" : "Importa la scheda per iniziare"}<p>${esc(active(0)?.info)}</p>${blockPicker()}${active(0) ? `<label class="trial"><input id="trial" type="checkbox"> Modalità prova · senza registrare i risultati</label>` : ""}<div class="day">${days()}</div>${pdfTools(active(0), 0)}</section>${trainingHistory()}${archive(0, false)}`;
+    return `<section>${active(0) ? cycleSummary(cycleState(),true) : "Importa la scheda per iniziare"}${active(0)?.info ? `<p>${esc(active(0).info)}</p>` : ""}${blockPicker()}${active(0) ? `<label class="trial"><input id="trial" type="checkbox"> Modalità prova · senza registrare i risultati</label>` : ""}<div class="day">${days()}</div>${pdfTools(active(0), 0)}</section>${trainingHistory()}${archive(0, false)}`;
   if (!s.items[focus]) focus = 0;
   const i = focus,
     x = s.items[i],
@@ -465,7 +479,7 @@ function train() {
     x.kg = Math.max(0, +(value + v).toFixed(2));
   };
   const total = s.items.reduce((a, b) => a + Number(b.count), 0);
-  return `<article class="sessionHead">${s.trial ? "<b>Modalità prova · non conta nei progressi</b>" : ""}<div class="row"><strong>Giorno ${esc(s.day)}${s.trainingWeek ? " · Sett. " + esc(s.trainingWeek) : ""}</strong><small id="duration"></small>${pdfTools(active(0), 0, x.page)}</div><div class="seriesProgress"><progress value="${s.log.length}" max="${total}"></progress><small>${s.log.length}/${total} serie</small></div>${exercisePicker(s, i)}</article>
+  return `<article class="sessionHead">${s.trial ? "<b>Modalità prova · non conta nei progressi</b>" : ""}<div class="row"><strong>Giorno ${esc(s.day)}${active(0)?.id === s.version ? " · Sett. " + cycleState().current.number : ""}${s.trainingWeek ? " · Prog. " + esc(s.trainingWeek) : ""}</strong><small id="duration"></small>${pdfTools(active(0), 0, x.page)}</div><div class="seriesProgress"><progress value="${s.log.length}" max="${total}"></progress><small>${s.log.length}/${total} serie</small></div>${exercisePicker(s, i)}</article>
  <section class="liveExercise"><h2>${esc(x.name)}</h2>${progression(x)}${x.sequence ? esc(x.sequence.join(" • ")) + " rip. in sequenza" : esc(x.count) + " × " + esc(x.reps)} · ${x.rest == null ? "Recupero non cronometrato" : "Recupero " + esc(x.rest) + " s"}${x.page ? " · PDF pag. " + esc(x.page) : ""}<div class="exerciseHelpRow">${x.notes ? `<details class="instructions"><summary>Note e tecnica</summary><div class="exerciseNotesText">${esc(x.notes)}</div></details>` : ""}${rosyAIButton("exercise",x.name)}</div>${loadTable(x, logs(s, i), records[0], kg, (entry, ordinal) => editSet(s, i, entry, ordinal))}
  <p class="liveSeriesCount">Serie completate ${n}/${esc(x.count)}</p><label for="kg">Carico in kg ${x.kg == null ? "(proposta)" : ""}</label>
  <div class="row liveWeight">${btn("−", () => adjust(-step))}<input id="kg" type=number min=0 step=any value="${esc(kg)}">${btn("+", () => adjust(step))}</div>
@@ -662,7 +676,7 @@ function archive(k, showActive = true) {
   const card=(p,i)=>{
     const current=i===plans.length-1, next=plans[i+1];
     const label=p.planName?.trim() || (k?"Dieta ":"Scheda allenamento ")+(i+1);
-    return `<section class="planArchiveCard"><div class="planArchiveTitle"><b>${esc(label)}</b><small>${current?"Attiva":"Archiviata"}</small></div><small>Rilascio PDF: ${formatReleaseDate(p.releaseDate)||"non indicata"}</small><small>Attivazione: ${date(p.id)}${next?" · fino al "+date(next.id):""}</small><div class="planArchiveActions">${!current||showActive?pdfTools(p,k):""}${btn("Modifica dati",()=>editPlanMeta(p))}</div><details><summary>Dettagli</summary><pre>${esc(p.text)}</pre></details></section>`;
+    return `<section class="planArchiveCard"><div class="planArchiveTitle"><b>${esc(label)}</b><small>${current?"Attiva":"Archiviata"}</small></div><small>Rilascio PDF: ${formatReleaseDate(p.releaseDate)||"non indicata"}</small><small>Attivazione: ${date(p.id)}${next?" · fino al "+date(next.id):""}</small><div class="planArchiveActions">${!current||showActive?pdfTools(p,k):""}${btn("Modifica dati",()=>editPlanMeta(p))}</div>${!k && !current ? cycleHistory(p,true) : ""}<details><summary>Dettagli</summary><pre>${esc(p.text)}</pre></details></section>`;
   };
   return `<div class="planArchive">${card(plans.at(-1),plans.length-1)}${plans.length>1?`<details class="planOlder"><summary>Archivio ${k?"diete":"schede"} (${plans.length-1})</summary>${plans.slice(0,-1).reverse().map((p,i)=>card(p,plans.length-2-i)).join("")}</details>`:""}</div>`;
 }
@@ -1918,7 +1932,7 @@ function blockPicker() {
   if (!plan?.rows.some((x) => x.blocks)) return "";
   const w = currentWeek(plan, d.block);
   return `<div class="weekPicker">
- <label>Settimana corrente<select id="trainingWeek">${Array.from({ length: 9 }, (_, i) => `<option value="${i + 1}" ${w === i + 1 ? "selected" : ""}>Settimana ${i + 1} · Blocco ${ranges[Math.floor(i / 3)]}</option>`).join("")}</select></label>
+ <label>Progressione della scheda<select id="trainingWeek">${Array.from({ length: 9 }, (_, i) => `<option value="${i + 1}" ${w === i + 1 ? "selected" : ""}>Settimana ${i + 1} · Blocco ${ranges[Math.floor(i / 3)]}</option>`).join("")}</select></label>
  <small>${plan.autoWeek ? "Automatica · " + (w === 9 ? "Resta alla settimana 9" : "Avanza ogni 7 giorni") : "Manuale · La settimana resta fissa"}</small>
  <details><summary>Data di inizio e avanzamento</summary>
  <label>Inizio della settimana 1<input type="date" id="trainingStart" max="${localDay()}" value="${esc(plan.startDay || "")}"></label>

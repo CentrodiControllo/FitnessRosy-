@@ -308,6 +308,7 @@ export function reconcile(b, l, r) {
         );
       case "recipes":
         return pick(a, x, y, (u, v, w) => collection(u, v, w, (c) => c.key));
+      case "weekClosures":
       case "labels":
       case "steps":
         return pick(a, x, y, mapFields);

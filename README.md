@@ -63,3 +63,9 @@ Data di rilascio PDF distinta dalla data di attivazione, modificabile; vecchi pi
 - Allenamento: riconosciuti schemi di serie composte `2x(5x5)`; ogni blocco corrisponde a una serie registrabile, con obiettivo e recuperi interni nelle note originali. Riconoscimento delle superserie mantenuto anche tra pagine; escluse le date di intestazione dalle note.
 - Dieta: supporto a intestazioni aggiornate della tabella, rinvii alle alternative già presenti, spuntini opzionali senza due punti e assenza di terzo spuntino. Le quantità non definite vengono segnalate per verifica; non vengono inventate. Verificare sempre PDF e bozza prima dell'attivazione.
 - Test automatici aggiunti per entrambe le variazioni. Backup codice e pubblicazione: `backup-import-pdf-20261225` e `backup-pubblicazione-import-pdf-20261225`.
+
+
+### Contatore settimane di allenamento — 27/12/2026
+- Home e Allenamento: contatore compatto per scheda attiva, giorni distinti completati e allenamenti extra. La settimana si chiude automaticamente al completamento di tutte le giornate previste, indipendentemente dal calendario. Con uno o più giorni completati si può scegliere Chiudi e confermare la chiusura incompleta. Le prove e le sessioni interrotte non contano.
+- Storico settimane espandibile; le schede precedenti mantengono lo storico nell’archivio. I cicli precedenti all’aggiornamento vengono ricostruiti dallo storico in ordine cronologico (non è possibile ricostruire chiusure manuali mai registrate). Eventuali eliminazioni di sedute ricalcolano i conteggi. La progressione della scheda e i blocchi di ripetizioni restano separati.
+- Sincronizzazione delle chiusure con l'archivio esistente; modifiche incompatibili sulla stessa scheda seguono il controllo conflitti già presente. Backup: `backup-cicli-settimane-20261227` e `backup-live-cicli-settimane-20261227`.

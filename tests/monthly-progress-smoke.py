@@ -35,6 +35,12 @@ if(new URLSearchParams(location.search).has("archive")) {
  delete d.session;
  d.plans[0]=[{id:+new Date(2026,11,1),releaseDate:"2026-11-29",planName:"Piano precedente",text:"Test",rows:[{day:1,name:"Test panca",count:3,reps:"10",rest:60}]},{id:+new Date(2026,11,12),releaseDate:"2026-12-10",planName:"Piano nuovo",text:"Test",rows:[{day:3,name:"Test panca",count:3,reps:"10",rest:60}]}];
 }
+if(new URLSearchParams(location.search).has("cycle")) {
+ delete d.session;
+ d.plans[0]=[{id:77,text:"Test",rows:[1,2,3].map(day=>({day,name:"Test "+day,count:1,reps:"8",rest:0}))}];
+ d.history=[{...testWorkout(11,1,"cycle-one",10),version:77,day:1},{...testWorkout(11,2,"cycle-two",10),version:77,day:2}];
+}
+
 """
     assert "const emptyArchive =" in source
     (target/"app.js").write_text(source.replace("const emptyArchive =",fixture+"\nconst emptyArchive =",1))
@@ -174,6 +180,39 @@ if(new URLSearchParams(location.search).has("archive")) {
             expect(current).to_contain_text("Piano corretto")
             page.locator(".planOlder>summary").click()
             expect(page.locator(".planOlder .planArchiveCard")).to_contain_text("Rilascio PDF: 29/11/2026")
+            page.goto("http://127.0.0.1:4186/?cycle=1")
+            page.get_by_role("button",name="Allenamento",exact=True).click()
+            panel=page.locator(".cyclePanel")
+            expect(panel).to_contain_text("Settimana 1")
+            expect(panel).to_contain_text("2/3 giorni")
+            for width in [320,360,740]:
+                page.set_viewport_size({"width":width,"height":740})
+                title=panel.locator(".cycleTitle").bounding_box()
+                close=panel.get_by_role("button",name="Chiudi settimana").bounding_box()
+                assert title["x"]+title["width"]<=close["x"]+1
+                assert close["x"]+close["width"]<=width
+                assert page.evaluate("document.documentElement.scrollWidth <= innerWidth+1")
+            page.once("dialog",lambda dialog:dialog.dismiss())
+            panel.get_by_role("button",name="Chiudi settimana").click()
+            expect(panel).to_contain_text("Settimana 1")
+            page.once("dialog",lambda dialog:dialog.accept())
+            panel.get_by_role("button",name="Chiudi settimana").click()
+            expect(panel).to_contain_text("Settimana 2")
+            expect(panel).to_contain_text("0/3 giorni")
+            panel.locator(".cycleLog>summary").click()
+            expect(panel.locator(".cycleHistoryRow").first).to_contain_text("Incompleta")
+            expect(panel.locator(".cycleHistoryRow").first).to_contain_text("2/3")
+            for day in [1,2,3]:
+                page.get_by_role("button",name="Giorno "+str(day),exact=True).click()
+                page.fill("#kg","10")
+                page.fill("#rep","8")
+                page.get_by_role("button",name="Serie completata",exact=True).click()
+                page.get_by_role("button",name="Allenamento",exact=True).click()
+            expect(page.locator(".cyclePanel")).to_contain_text("Settimana 3")
+            page.locator(".cycleLog>summary").click()
+            expect(page.locator(".cycleHistoryRow").first).to_contain_text("Completa")
+            expect(page.locator(".cycleHistoryRow").first).to_contain_text("3/3")
+            expect(page.locator(".cycleHistoryRow").nth(1)).to_contain_text("Incompleta")
             assert not errors, errors
             print("Monthly diary and single exercise charts: UI smoke passed")
             browser.close()

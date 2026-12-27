@@ -1189,3 +1189,25 @@ header #accountExit{margin:0;min-height:44px;}
 .liveExercise .exerciseHelpRow summary{box-sizing:border-box;width:calc(100% - var(--help-ai-width) - 6px);min-height:36px;font-size:13px;line-height:20px;padding:8px 0;}
 .liveExercise .exerciseHelpRow button[data-fitness-ai],.liveExercise .exerciseHelpRow button[data-rosy-ai]{grid-area:1/2/2/3;align-self:start;justify-self:end;width:100%;min-width:0;min-height:36px;margin:0;box-sizing:border-box;white-space:nowrap;font-size:13px;padding:6px;z-index:1;}
 .liveExercise .exerciseNotesText{padding:5px 0 2px;white-space:pre-line;overflow-wrap:anywhere;}
+
+/* Compact attendance cycle: same palette as the existing application. */
+.cyclePanel{display:grid;gap:6px;min-width:0;margin:0 0 8px}
+.cycleHead{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+.cycleTitle{display:flex;align-items:baseline;gap:6px 10px;flex-wrap:wrap;min-width:0}
+.cycleTitle b{font-size:clamp(17px,4.2vw,21px);line-height:1.15;white-space:nowrap}
+.cycleTitle small{font-size:13px;font-weight:650;line-height:1.25}
+.cycleHead .cycleClose{flex:0 0 auto;min-height:44px;width:auto;min-width:0;margin:0;padding:4px 11px;font-size:13px;white-space:nowrap}
+.cyclePanel progress{display:block;width:100%;height:5px;margin:0}
+.cycleDays{display:flex;flex-wrap:wrap;gap:4px 12px}
+.cycleDays small{font-size:12px;white-space:nowrap}
+.cycleDays .dayDone{color:#71efb3;font-weight:700}
+.day button.cycleDayDone{border-color:#71efb3;box-shadow:inset 0 0 9px #35c68a40}
+.day button.cycleDayDone::after{content:" ✓";color:#71efb3;font-weight:800}
+.cycleLog{margin:0;font-size:13px}
+.cycleLog summary{cursor:pointer;padding:5px 0;font-weight:650}
+.cycleHistoryList{display:grid;gap:3px;max-height:210px;overflow:auto}
+.cycleHistoryRow{display:grid;grid-template-columns:auto auto minmax(0,1fr);align-items:center;gap:8px;padding:4px 0;border-bottom:1px solid #ffffff20;font-size:13px}
+.cycleHistoryRow b{font-size:13px}
+.cycleHistoryRow small{text-align:right;font-size:12px}
+.cycleHome .cyclePanel{margin-bottom:6px}
+.cycleHome>button{margin:3px 0;min-height:44px;padding:6px 10px}
